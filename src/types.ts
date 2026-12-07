@@ -1,0 +1,161 @@
+export type PlanMode = 'direct' | 'remux' | 'remux-audio' | 'transcode';
+
+export interface PlanInfo {
+  mode: PlanMode;
+  target: string;
+  needsConsent: boolean;
+  copyable: boolean;
+  copyExt: string;
+  targetMime: string;
+}
+
+export interface MediaInfo {
+  id: string;
+  path: string;
+  name: string;
+  dir: string;
+  size: number;
+  duration: number;
+  width: number;
+  height: number;
+  rotation: number;
+  fps: number;
+  bitrate: number;
+  container: string;
+  videoCodec: string;
+  videoProfile: string;
+  pixFmt: string;
+  isHdr: boolean;
+  audioCodec: string | null;
+  audioChannels: number;
+  hasAudio: boolean;
+  plan: PlanInfo;
+}
+
+export interface Playback {
+  url: string;
+  mime: string;
+  kind: 'direct' | 'prepared';
+}
+
+export interface PrepareState {
+  status: 'idle' | 'running' | 'done' | 'error' | 'cancelled';
+  progress: number;
+  speed: string;
+  error: string | null;
+  mediaUrl: string | null;
+  mode: string;
+  target: string;
+  needsConsent: boolean;
+}
+
+export interface OpenData {
+  media: MediaInfo;
+  playback: Playback | null;
+  prepare: PrepareState | null;
+}
+
+export interface Visuals {
+  status: 'running' | 'done' | 'error';
+  thumbs: string[];
+  wave: string | null;
+}
+
+export interface TrimJob {
+  id: string;
+  status: 'running' | 'done' | 'error' | 'cancelled';
+  progress: number;
+  speed: string;
+  error: string | null;
+  outPath: string | null;
+  size: number;
+  duration: number;
+  mode: 'copy' | 'precise';
+  startedAt: number;
+  finishedAt: number | null;
+}
+
+export interface RecentItem {
+  path: string;
+  name: string;
+  id: string;
+  duration: number;
+  width: number;
+  height: number;
+  size: number;
+  lastOpened: number;
+  thumbUrl: string | null;
+}
+
+export interface ReadyInfo {
+  version: string;
+  pendingPath: string | null;
+  platform: string;
+}
+
+export interface ApiError {
+  ok: false;
+  error: string;
+  detail?: string;
+}
+
+export type ApiResult<T> = ({ ok: true } & T) | ApiError;
+
+export interface JumpcutApi {
+  platform: string;
+  ready(): Promise<ApiResult<ReadyInfo>>;
+  openDialog(): Promise<ApiResult<{ path: string | null }>>;
+  saveDialog(defaultPath: string, ext: string): Promise<ApiResult<{ path: string | null }>>;
+  openPath(filePath: string): Promise<ApiResult<OpenData>>;
+  getPathForFile(file: File): string;
+  prepareStatus(id: string): Promise<ApiResult<{ prepare: PrepareState | null; playback: Playback | null; media: MediaInfo }>>;
+  prepare(id: string, options?: { forceTranscode?: boolean }): Promise<ApiResult<{ prepare: PrepareState | null; playback: Playback | null }>>;
+  cancelPrepare(id: string): Promise<ApiResult<{ cancelled: boolean }>>;
+  visuals(id: string): Promise<ApiResult<Visuals>>;
+  recents(): Promise<ApiResult<{ items: RecentItem[] }>>;
+  removeRecent(filePath: string): Promise<ApiResult<Record<string, never>>>;
+  clearRecents(): Promise<ApiResult<Record<string, never>>>;
+  suggestOutput(request: {
+    mediaId: string;
+    inPoint: number;
+    outPoint: number;
+    mode: 'copy' | 'precise';
+  }): Promise<ApiResult<{ path: string; ext: string }>>;
+  startTrim(request: {
+    mediaId: string;
+    inPoint: number;
+    outPoint: number;
+    mode: 'copy' | 'precise';
+    outputPath: string;
+  }): Promise<ApiResult<{ job: TrimJob }>>;
+  trimStatus(jobId: string): Promise<ApiResult<{ job: TrimJob }>>;
+  cancelTrim(jobId: string): Promise<ApiResult<{ cancelled: boolean }>>;
+  reveal(filePath: string): Promise<ApiResult<Record<string, never>>>;
+  openExternal(url: string): Promise<ApiResult<Record<string, never>>>;
+  onExternalOpen(callback: (filePath: string) => void): () => void;
+}
+
+export interface Settings {
+  skipBack: number;
+  skipForward: number;
+  volume: number;
+  muted: boolean;
+  loopSelection: boolean;
+  rememberSpeed: boolean;
+  speed: number;
+}
+
+export interface JumpcutDebug {
+  openPath(filePath: string): Promise<void>;
+  getState(): Record<string, unknown>;
+  setRange(inPoint: number, outPoint: number): void;
+  setIn(): void;
+  setOut(): void;
+}
+
+declare global {
+  interface Window {
+    jumpcut: JumpcutApi;
+    __jumpcut?: JumpcutDebug;
+  }
+}

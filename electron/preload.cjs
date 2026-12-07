@@ -1,0 +1,34 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+contextBridge.exposeInMainWorld('jumpcut', {
+  platform: process.platform,
+  ready: () => ipcRenderer.invoke('app:ready'),
+  openDialog: () => ipcRenderer.invoke('file:open-dialog'),
+  saveDialog: (defaultPath, ext) => ipcRenderer.invoke('file:save-dialog', defaultPath, ext),
+  openPath: (filePath) => ipcRenderer.invoke('file:open', filePath),
+  getPathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return '';
+    }
+  },
+  prepareStatus: (id) => ipcRenderer.invoke('media:prepare-status', id),
+  prepare: (id, options) => ipcRenderer.invoke('media:prepare', id, options),
+  cancelPrepare: (id) => ipcRenderer.invoke('media:cancel-prepare', id),
+  visuals: (id) => ipcRenderer.invoke('media:visuals', id),
+  recents: () => ipcRenderer.invoke('recents:list'),
+  removeRecent: (filePath) => ipcRenderer.invoke('recents:remove', filePath),
+  clearRecents: () => ipcRenderer.invoke('recents:clear'),
+  suggestOutput: (request) => ipcRenderer.invoke('trim:suggest-output', request),
+  startTrim: (request) => ipcRenderer.invoke('trim:start', request),
+  trimStatus: (jobId) => ipcRenderer.invoke('trim:status', jobId),
+  cancelTrim: (jobId) => ipcRenderer.invoke('trim:cancel', jobId),
+  reveal: (filePath) => ipcRenderer.invoke('file:reveal', filePath),
+  openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
+  onExternalOpen: (callback) => {
+    const listener = (_event, filePath) => callback(filePath);
+    ipcRenderer.on('external-open', listener);
+    return () => ipcRenderer.removeListener('external-open', listener);
+  },
+});

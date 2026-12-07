@@ -1,0 +1,58 @@
+appId: app.jumpcut.player
+productName: Jumpcut
+copyright: Copyright © 2026 Jumpcut contributors
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+
+asar: true
+npmRebuild: false
+
+extraResources:
+  - from: node_modules/ffmpeg-static/ffmpeg.exe
+    to: ffmpeg/ffmpeg.exe
+  - from: node_modules/@ffprobe-installer/win32-x64/ffprobe.exe
+    to: ffmpeg/ffprobe.exe
+  - from: build/icon.ico
+    to: icon.ico
+  - from: LICENSE
+    to: LICENSE.txt
+  - from: THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Jumpcut-Setup-${version}.${ext}
+
+fileAssociations:
+  - ext:
+      - mp4
+      - m4v
+      - mkv
+      - mov
+      - webm
+    name: Jumpcut video
+    description: Video file
+    role: Viewer
+
+nsis:
+  oneClick: false
+  perMachine: true
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Jumpcut
+  uninstallDisplayName: Jumpcut
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true

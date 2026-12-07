@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; connect-src 'self' http://127.0.0.1:* ws://localhost:5173 ws://127.0.0.1:5173; font-src 'self' data:; object-src 'none'; base-uri 'none'"
+    />
+    <title>Jumpcut</title>
+  </head>
+  <body>
+    <div class="app" id="app" data-screen="home">
+      <header class="titlebar" id="titlebar">
+        <div class="titlebar-left">
+          <button class="brand" id="btn-home" title="Back to home" aria-label="Jumpcut home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M8.2 6.4v11.2L18 12 8.2 6.4Z" fill="currentColor" />
+                <path d="m13.6 4.6 2.9 14.8" stroke="#08090b" stroke-width="2.1" stroke-linecap="round" />
+              </svg>
+            </span>
+            <span class="brand-word">JUMPCUT</span>
+          </button>
+          <span class="title-divider" id="title-divider" hidden></span>
+          <div class="title-file" id="title-file" hidden>
+            <span class="title-file-name" id="title-file-name">—</span>
+            <span class="title-file-meta" id="title-file-meta"></span>
+          </div>
+        </div>
+        <div class="titlebar-actions">
+          <button class="btn btn-ghost btn-sm open-top" id="btn-open-top">
+            <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+            Open
+            <kbd>Ctrl O</kbd>
+          </button>
+          <button class="icon-btn" id="btn-settings" title="Settings" aria-label="Settings">
+            <svg class="ico" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3.1" />
+              <path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.6 1.6 0 0 0 15 19.4a1.6 1.6 0 0 0-1 1.47V21a2 2 0 1 1-4 0v-.09A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-1H3a2 2 0 1 1 0-4h.09A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 9 4.6a1.6 1.6 0 0 0 1-1.47V3a2 2 0 1 1 4 0v.09A1.6 1.6 0 0 0 15 4.6a1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9c.2.6.78 1 1.47 1H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.51 1Z" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="main">
+        <section class="home" id="home-screen">
+          <div class="home-hero">
+            <div class="hero-copy">
+              <p class="eyebrow"><span class="dot"></span> Player + trimmer for the five-second edit</p>
+              <h1>Cut the wait.<br /><span class="accent">Keep the frames.</span></h1>
+              <p class="lede">
+                Open an MP4 or MKV and start trimming almost instantly. No project setup, no render queue,
+                no ten-minute launch sequence.
+              </p>
+              <div class="hero-actions">
+                <button class="btn btn-primary btn-lg" id="btn-open-hero">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+                  Open video
+                </button>
+                <span class="drop-hint">or drop a file anywhere</span>
+              </div>
+              <div class="hero-badges">
+                <span>MP4</span><span>MKV</span><span>MOV</span><span>WEBM</span>
+                <span class="badge-sep"></span>
+                <span>H.264</span><span>H.265</span>
+                <span class="badge-sep"></span>
+                <span>Lossless cuts</span>
+              </div>
+            </div>
+
+            <div class="hero-art" aria-hidden="true">
+              <div class="art-glow"></div>
+              <div class="art-card">
+                <div class="art-top">
+                  <span class="art-live"><span></span></span>
+                  <span class="art-label">UNTITLED.TRIM</span>
+                  <span class="art-time">00:07.24</span>
+                </div>
+                <div class="art-screen">
+                  <div class="art-grid"></div>
+                  <div class="art-play">
+                    <svg viewBox="0 0 24 24" fill="none"><path d="M9 6.5v11L18 12 9 6.5Z" fill="currentColor" /></svg>
+                  </div>
+                  <span class="art-chip">H.264 · 1080p</span>
+                  <span class="art-corner">01</span>
+                </div>
+                <div class="art-timeline">
+                  <div class="art-strip">
+                    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                  </div>
+                  <div class="art-selection">
+                    <span class="art-handle left"></span>
+                    <span class="art-handle right"></span>
+                  </div>
+                  <div class="art-playhead"></div>
+                </div>
+                <div class="art-foot">
+                  <span><i class="key-dot in"></i> 00:04.12</span>
+                  <span><i class="key-dot out"></i> 00:09.08</span>
+                  <span class="art-len">4.96s</span>
+                </div>
+              </div>
+              <div class="art-note">
+                <span class="spark"></span>
+                Loads in <b>&lt;1s</b>
+              </div>
+            </div>
+          </div>
+
+          <section class="recents-section" id="recents-section" hidden>
+            <div class="section-head">
+              <h2>Pick up where you left off</h2>
+              <button class="text-btn" id="btn-clear-recents">Clear recents</button>
+            </div>
+            <div class="recents" id="recents-list"></div>
+          </section>
+
+          <footer class="home-footer">
+            <div class="footer-keys">
+              <span><kbd>←</kbd><kbd>→</kbd> jump <b id="home-skip-back">5s</b> / <b id="home-skip-fwd">15s</b></span>
+              <span><kbd>Space</kbd> play</span>
+              <span><kbd>I</kbd> in</span>
+              <span><kbd>O</kbd> out</span>
+              <span><kbd>E</kbd> export</span>
+            </div>
+            <div class="footer-links">
+              <button class="text-btn" id="btn-shortcuts-home">All shortcuts</button>
+              <span class="version" id="version-label"></span>
+            </div>
+          </footer>
+        </section>
+
+        <section class="workspace" id="workspace" hidden>
+          <div class="stage" id="stage">
+            <div class="stage-frame" id="stage-frame">
+              <video id="video" playsinline preload="metadata" crossorigin="anonymous"></video>
+
+              <div class="stage-placeholder" id="stage-placeholder">
+                <span class="placeholder-mark">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M9 6.5v11L18 12 9 6.5Z" fill="currentColor" /></svg>
+                </span>
+                <p>Load a video to begin</p>
+              </div>
+
+              <div class="prepare-overlay" id="prepare-overlay" hidden>
+                <div class="prepare-panel">
+                  <div class="prepare-spinner" id="prepare-spinner"><span></span></div>
+                  <p class="overlay-kicker" id="prepare-kicker">Optimizing</p>
+                  <h2 class="overlay-title" id="prepare-title">Getting this video ready…</h2>
+                  <p class="overlay-sub" id="prepare-sub">Repackaging the original streams. No quality lost.</p>
+                  <div class="progress-track overlay-progress" id="prepare-progress-wrap">
+                    <div class="progress-fill" id="prepare-progress"></div>
+                  </div>
+                  <div class="overlay-progress-meta" id="prepare-meta">
+                    <span id="prepare-percent">0%</span>
+                    <span id="prepare-speed"></span>
+                  </div>
+                  <div class="overlay-actions" id="prepare-actions" hidden>
+                    <button class="btn btn-primary" id="btn-convert">Convert to H.264</button>
+                    <button class="btn btn-ghost" id="btn-cancel-convert">Choose another</button>
+                  </div>
+                  <p class="overlay-note" id="prepare-note" hidden>
+                    This is a one-time conversion. Jumpcut caches the result for instant playback next time.
+                  </p>
+                </div>
+              </div>
+
+              <div class="error-overlay" id="error-overlay" hidden>
+                <div class="error-panel">
+                  <p class="overlay-kicker error-kicker">Playback problem</p>
+                  <h2 class="overlay-title" id="error-title">This one won’t play as-is.</h2>
+                  <p class="overlay-sub" id="error-detail"></p>
+                  <div class="overlay-actions">
+                    <button class="btn btn-primary" id="btn-fix-convert">Convert to H.264</button>
+                    <button class="btn btn-ghost" id="btn-error-close">Dismiss</button>
+                  </div>
+                </div>
+              </div>
+
+              <button class="big-play" id="big-play" aria-label="Play video">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M9 6.2v11.6L18.4 12 9 6.2Z" fill="currentColor" /></svg>
+              </button>
+
+              <div class="stage-pill" id="stage-pill" hidden></div>
+            </div>
+          </div>
+
+          <div class="deck" id="deck">
+            <div class="deck-top">
+              <div class="media-chips" id="media-chips"></div>
+              <div class="trim-summary" id="trim-summary">
+                <span class="trim-chip" id="chip-in" hidden><span>IN</span><b>—</b></span>
+                <span class="trim-chip" id="chip-out" hidden><span>OUT</span><b>—</b></span>
+                <span class="trim-chip trim-len" id="chip-len" hidden><span>LEN</span><b>—</b></span>
+                <button class="text-btn" id="btn-clear-trim" hidden>Clear</button>
+              </div>
+            </div>
+
+            <div class="timeline" id="timeline" tabindex="0" role="slider" aria-label="Seek bar" aria-valuemin="0">
+              <div class="tl-strip" id="tl-strip"></div>
+              <div class="tl-wave" id="tl-wave" hidden></div>
+              <div class="tl-buffer" id="tl-buffer"></div>
+              <div class="tl-dim" id="tl-dim-left" hidden></div>
+              <div class="tl-dim" id="tl-dim-right" hidden></div>
+              <div class="tl-range" id="tl-range" hidden>
+                <div class="tl-handle tl-handle-in" id="tl-handle-in" data-handle="in" role="presentation">
+                  <span class="tl-grip"></span>
+                </div>
+                <div class="tl-handle tl-handle-out" id="tl-handle-out" data-handle="out" role="presentation">
+                  <span class="tl-grip"></span>
+                </div>
+              </div>
+              <div class="tl-playhead" id="tl-playhead"><span></span></div>
+              <div class="tl-hover" id="tl-hover" hidden><span id="tl-hover-label">00:00</span></div>
+            </div>
+
+            <div class="transport">
+              <div class="transport-left">
+                <button class="play-btn" id="btn-play" aria-label="Play">
+                  <svg class="play-icon" viewBox="0 0 24 24" fill="none"><path d="M9 6.2v11.6L18.4 12 9 6.2Z" fill="currentColor" /></svg>
+                  <svg class="pause-icon" viewBox="0 0 24 24" fill="none"><path d="M8.6 6.3v11.4M15.4 6.3v11.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+                </button>
+                <button class="skip-btn" id="btn-skip-back" title="Jump back">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M4.5 9.2A8.2 8.2 0 1 1 3.8 13" /><path d="M4.5 4.8v4.4h4.4" /></svg>
+                  <span class="skip-label" id="skip-back-label">5s</span>
+                </button>
+                <button class="skip-btn" id="btn-skip-fwd" title="Jump forward">
+                  <span class="skip-label" id="skip-fwd-label">15s</span>
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M19.5 9.2A8.2 8.2 0 1 0 20.2 13" /><path d="M19.5 4.8v4.4h-4.4" /></svg>
+                </button>
+                <div class="timecode">
+                  <span id="time-current">00:00.0</span>
+                  <span class="time-sep">/</span>
+                  <span id="time-total">00:00.0</span>
+                </div>
+              </div>
+
+              <div class="transport-center">
+                <button class="ghost-action" id="btn-set-in">
+                  <span class="key-dot in"></span> Set in <kbd>I</kbd>
+                </button>
+                <button class="ghost-action" id="btn-set-out">
+                  <span class="key-dot out"></span> Set out <kbd>O</kbd>
+                </button>
+                <button class="ghost-action loop-action" id="btn-loop" aria-pressed="false">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M17 2.5 20.5 6 17 9.5" /><path d="M3.5 11V9.8A3.8 3.8 0 0 1 7.3 6h13.2" /><path d="M7 21.5 3.5 18 7 14.5" /><path d="M20.5 13v1.2a3.8 3.8 0 0 1-3.8 3.8H3.5" /></svg>
+                  Loop <kbd>R</kbd>
+                </button>
+              </div>
+
+              <div class="transport-right">
+                <div class="volume-wrap">
+                  <button class="icon-btn" id="btn-mute" aria-label="Mute">
+                    <svg class="vol-on" viewBox="0 0 24 24"><path d="M11 5 6.5 8.8H3.6v6.4h2.9L11 19V5Z" /><path d="M15.2 8.4a5 5 0 0 1 0 7.2" /><path d="M17.9 5.7a8.8 8.8 0 0 1 0 12.6" /></svg>
+                    <svg class="vol-off" viewBox="0 0 24 24"><path d="M11 5 6.5 8.8H3.6v6.4h2.9L11 19V5Z" /><path d="m16 9.5 5 5" /><path d="m21 9.5-5 5" /></svg>
+                  </button>
+                  <input class="volume" id="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" />
+                </div>
+                <button class="speed-btn" id="btn-speed" title="Playback speed">1.0×</button>
+                <button class="icon-btn" id="btn-fullscreen" title="Fullscreen (F)" aria-label="Fullscreen">
+                  <svg class="fs-enter" viewBox="0 0 24 24"><path d="M9 4H4v5" /><path d="M15 4h5v5" /><path d="M9 20H4v-5" /><path d="M15 20h5v-5" /></svg>
+                  <svg class="fs-exit" viewBox="0 0 24 24"><path d="M4 9h5V4" /><path d="M20 9h-5V4" /><path d="M4 15h5v5" /><path d="M20 15h-5v5" /></svg>
+                </button>
+                <button class="btn btn-primary btn-export" id="btn-export">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M5 5v14l8-7-8-7Z" /><path d="M18 5v14" /></svg>
+                  Trim
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <div class="drop-overlay" id="drop-overlay" hidden>
+        <div class="drop-card">
+          <div class="drop-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M4 16v3h16v-3" /></svg>
+          </div>
+          <h2>Drop to play</h2>
+          <p>MP4, MKV, MOV, WEBM and more</p>
+        </div>
+      </div>
+
+      <div class="drawer-scrim" id="drawer-scrim" hidden></div>
+      <aside class="trim-drawer" id="trim-drawer" aria-hidden="true" aria-labelledby="drawer-title">
+        <header class="drawer-head">
+          <div>
+            <p class="eyebrow">Export</p>
+            <h2 id="drawer-title">Trim &amp; save</h2>
+          </div>
+          <button class="icon-btn" id="btn-close-trim" aria-label="Close export panel">
+            <svg class="ico" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+        </header>
+
+        <div class="drawer-body">
+          <div class="trim-stats">
+            <div><span>IN</span><b id="drawer-in">—</b></div>
+            <div><span>OUT</span><b id="drawer-out">—</b></div>
+            <div class="wide"><span>LENGTH</span><b id="drawer-len">—</b></div>
+          </div>
+          <div class="trim-quick">
+            <button class="btn btn-ghost btn-sm" id="drawer-set-in">Set in <kbd>I</kbd></button>
+            <button class="btn btn-ghost btn-sm" id="drawer-set-out">Set out <kbd>O</kbd></button>
+            <button class="text-btn" id="drawer-clear">Clear</button>
+          </div>
+          <p class="hint" id="trim-hint">Drag the orange handles on the timeline, or use <kbd>I</kbd> and <kbd>O</kbd>.</p>
+
+
+          <fieldset class="mode-group">
+            <legend>Export mode</legend>
+            <label class="mode-card" id="mode-copy-label">
+              <input type="radio" name="trim-mode" value="copy" id="mode-copy" checked />
+              <span class="mode-radio"></span>
+              <span class="mode-text">
+                <b>Fast copy <em>near-instant</em></b>
+                <small>Copies the original H.264/H.265 streams without re-encoding. Cuts snap to the nearest keyframe.</small>
+              </span>
+            </label>
+            <label class="mode-card" id="mode-precise-label">
+              <input type="radio" name="trim-mode" value="precise" id="mode-precise" />
+              <span class="mode-radio"></span>
+              <span class="mode-text">
+                <b>Precise re-encode <em>slower</em></b>
+                <small>Frame-accurate cut, encoded to H.264 + AAC. Usually a few seconds for short clips.</small>
+              </span>
+            </label>
+          </fieldset>
+
+          <label class="field-label" for="output-path">Save as</label>
+          <div class="path-row">
+            <input id="output-path" type="text" spellcheck="false" autocomplete="off" />
+            <button class="btn btn-ghost btn-sm" id="btn-browse">Browse</button>
+          </div>
+          <p class="path-meta" id="output-meta"></p>
+
+          <div class="source-card" id="source-card" hidden>
+            <span class="source-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M9 6.5v11L18 12 9 6.5Z" fill="currentColor" /></svg>
+            </span>
+            <div class="source-copy">
+              <span>Source</span>
+              <b id="source-name">—</b>
+              <small id="source-meta"></small>
+            </div>
+          </div>
+
+          <div class="export-state" id="export-state" hidden>
+            <div class="export-progress-head">
+              <span id="export-status">Exporting…</span>
+              <span id="export-percent">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="export-progress"></div></div>
+            <div class="export-sub">
+              <span id="export-speed"></span>
+              <button class="text-btn" id="btn-cancel-export">Cancel</button>
+            </div>
+          </div>
+
+          <div class="export-success" id="export-success" hidden>
+            <span class="success-check">
+              <svg viewBox="0 0 24 24"><path d="m5 12.5 4.3 4.2L19 7" /></svg>
+            </span>
+            <div class="success-copy">
+              <b id="export-done-title">Clip saved</b>
+              <p id="export-done-path"></p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btn-reveal">Show in folder</button>
+          </div>
+
+          <div class="export-error" id="export-error" hidden></div>
+        </div>
+
+        <footer class="drawer-foot">
+          <p class="note" id="drawer-note">Fast copy keeps the original streams. Precise mode always writes H.264 + AAC to MP4.</p>
+          <button class="btn btn-primary btn-export-lg" id="btn-start-export">Export clip</button>
+        </footer>
+      </aside>
+
+      <div class="modal-scrim" id="settings-scrim" hidden>
+        <section class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <header class="modal-head">
+            <div><p class="eyebrow">Preferences</p><h2 id="settings-title">Settings</h2></div>
+            <button class="icon-btn" id="btn-close-settings" aria-label="Close settings">
+              <svg class="ico" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </header>
+          <div class="modal-body">
+            <div class="setting-block">
+              <h3>Quick jump</h3>
+              <p class="setting-desc">The ← and → keys jump by these amounts. Set them to the rhythm you actually edit at.</p>
+              <div class="jump-grid">
+                <div class="jump-field">
+                  <label for="setting-back">← Back</label>
+                  <div class="stepper">
+                    <button type="button" data-step="-0.5" data-target="setting-back" aria-label="Less">−</button>
+                    <input id="setting-back" type="number" min="0.5" max="120" step="0.5" />
+                    <span>sec</span>
+                    <button type="button" data-step="0.5" data-target="setting-back" aria-label="More">+</button>
+                  </div>
+                  <div class="presets" data-setting="back">
+                    <button type="button" data-value="1">1</button>
+                    <button type="button" data-value="3">3</button>
+                    <button type="button" data-value="5">5</button>
+                    <button type="button" data-value="10">10</button>
+                    <button type="button" data-value="15">15</button>
+                    <button type="button" data-value="30">30</button>
+                  </div>
+                </div>
+                <div class="jump-field">
+                  <label for="setting-forward">Forward →</label>
+                  <div class="stepper">
+                    <button type="button" data-step="-0.5" data-target="setting-forward" aria-label="Less">−</button>
+                    <input id="setting-forward" type="number" min="0.5" max="120" step="0.5" />
+                    <span>sec</span>
+                    <button type="button" data-step="0.5" data-target="setting-forward" aria-label="More">+</button>
+                  </div>
+                  <div class="presets" data-setting="forward">
+                    <button type="button" data-value="1">1</button>
+                    <button type="button" data-value="3">3</button>
+                    <button type="button" data-value="5">5</button>
+                    <button type="button" data-value="10">10</button>
+                    <button type="button" data-value="15">15</button>
+                    <button type="button" data-value="30">30</button>
+                  </div>
+                </div>
+              </div>
+              <p class="setting-note">Shift + arrow always nudges 1 second. Frame-step with <kbd>,</kbd> / <kbd>.</kbd>.</p>
+            </div>
+
+            <div class="setting-block">
+              <h3>Playback</h3>
+              <label class="toggle-row" for="setting-loop">
+                <span><b>Loop the selection</b><small>Repeat the in/out range while you preview a cut.</small></span>
+                <input type="checkbox" id="setting-loop" />
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="toggle-row" for="setting-remember-speed">
+                <span><b>Remember playback speed</b><small>Reuse the last speed next time you open a video.</small></span>
+                <input type="checkbox" id="setting-remember-speed" />
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+            </div>
+
+          </div>
+          <footer class="modal-foot">
+            <div class="modal-foot-links">
+              <button class="btn btn-ghost" id="btn-reset-settings">Reset defaults</button>
+              <button class="text-btn" id="btn-shortcuts-settings">Keyboard shortcuts</button>
+            </div>
+            <button class="btn btn-primary" id="btn-save-settings">Done</button>
+          </footer>
+        </section>
+      </div>
+
+      <div class="modal-scrim" id="shortcuts-scrim" hidden>
+        <section class="modal shortcuts-modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+          <header class="modal-head">
+            <div><p class="eyebrow">Keyboard</p><h2 id="shortcuts-title">Every shortcut</h2></div>
+            <button class="icon-btn" id="btn-close-shortcuts" aria-label="Close shortcuts">
+              <svg class="ico" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </header>
+          <div class="modal-body shortcuts-body">
+            <div class="shortcut-group">
+              <h3>Playback</h3>
+              <div><kbd>Space</kbd><span>Play / pause</span></div>
+              <div><kbd>K</kbd><span>Play / pause</span></div>
+              <div><kbd>←</kbd><span>Jump back (configurable)</span></div>
+              <div><kbd>→</kbd><span>Jump forward (configurable)</span></div>
+              <div><kbd>Shift</kbd><kbd>←</kbd><span>Nudge 1 second back</span></div>
+              <div><kbd>Shift</kbd><kbd>→</kbd><span>Nudge 1 second forward</span></div>
+              <div><kbd>,</kbd><span>Previous frame</span></div>
+              <div><kbd>.</kbd><span>Next frame</span></div>
+              <div><kbd>J</kbd><kbd>L</kbd><span>Jump back / forward</span></div>
+              <div><kbd>+</kbd><kbd>−</kbd><span>Speed up / slow down</span></div>
+              <div><kbd>M</kbd><span>Mute</span></div>
+              <div><kbd>F</kbd><span>Fullscreen</span></div>
+              <div><kbd>Home</kbd><kbd>End</kbd><span>Start / end</span></div>
+            </div>
+            <div class="shortcut-group">
+              <h3>Trim</h3>
+              <div><kbd>I</kbd><span>Set in point</span></div>
+              <div><kbd>O</kbd><span>Set out point</span></div>
+              <div><kbd>R</kbd><span>Loop the selection</span></div>
+              <div><kbd>E</kbd><span>Open export panel</span></div>
+              <div><kbd>Esc</kbd><span>Close panel / leave fullscreen</span></div>
+              <div><kbd>Ctrl</kbd><kbd>O</kbd><span>Open a video</span></div>
+              <div><kbd>?</kbd><span>This list</span></div>
+            </div>
+          </div>
+          <footer class="modal-foot">
+            <span class="modal-hint">Jump amounts are configurable in Settings.</span>
+            <button class="btn btn-primary" id="btn-done-shortcuts">Got it</button>
+          </footer>
+        </section>
+      </div>
+
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

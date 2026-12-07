@@ -1,0 +1,436 @@
+import { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { startMediaServer } from './lib/server.mjs';
+import { MediaService, pruneMediaCache, pruneVisualsCache } from './lib/media.mjs';
+import { TrimService } from './lib/trim.mjs';
+import { RecentStore } from './lib/recents.mjs';
+import { logError } from './lib/log.mjs';
+import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
+import { isVideoExtension, safeFileName, uniquePath } from './lib/util.mjs';
+
+const VERSION = '0.1.0';
+const gotLock = app.requestSingleInstanceLock();
+
+if (!gotLock) {
+  app.quit();
+} else {
+  run();
+}
+
+function run() {
+  app.setName('Jumpcut');
+  app.setAppUserModelId('app.jumpcut.player');
+  app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+  app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport');
+
+  if (process.env.JUMPCUT_USER_DATA) {
+    app.setPath('userData', path.resolve(process.env.JUMPCUT_USER_DATA));
+  }
+
+  /** @type {BrowserWindow | null} */
+  let win = null;
+  let media = null;
+  let server = null;
+  let trim = null;
+  let recents = null;
+  let pendingPath = findVideoArg(process.argv);
+  let rendererReady = false;
+  let quitting = false;
+
+  process.on('uncaughtException', (error) => logError('uncaughtException', error));
+  process.on('unhandledRejection', (error) => logError('unhandledRejection', error));
+
+  app.on('second-instance', (_event, argv) => {
+    const filePath = findVideoArg(argv);
+    focusWindow();
+    if (filePath) queueOpen(filePath);
+  });
+
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    queueOpen(filePath);
+  });
+
+  app.whenReady().then(bootstrap).catch((error) => {
+    logError('startup', error);
+    dialog.showErrorBox('Jumpcut could not start', String(error?.message ?? error));
+    app.quit();
+  });
+
+  async function bootstrap() {
+    Menu.setApplicationMenu(null);
+
+    server = await startMediaServer();
+    media = new MediaService(server);
+    trim = new TrimService(media);
+    recents = new RecentStore(recentFilePath());
+
+    registerIpc();
+    createWindow();
+
+    setTimeout(() => {
+      try {
+        pruneMediaCache();
+        pruneVisualsCache();
+      } catch (error) {
+        logError('cache-prune', error);
+      }
+    }, 5000).unref?.();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  }
+
+  function createWindow() {
+    const isWindows = process.platform === 'win32';
+    const workArea = screen.getPrimaryDisplay().workAreaSize;
+    const width = Math.min(1440, Math.max(1020, workArea.width - 80));
+    const height = Math.min(900, Math.max(640, workArea.height - 80));
+    win = new BrowserWindow({
+      width,
+      height,
+      minWidth: 1020,
+      minHeight: 640,
+      center: true,
+      show: false,
+      backgroundColor: '#08090b',
+      title: 'Jumpcut',
+      autoHideMenuBar: true,
+      icon: path.join(
+        app.isPackaged ? process.resourcesPath : appRoot,
+        app.isPackaged ? 'icon.ico' : 'build/icon.ico',
+      ),
+      ...(isWindows
+        ? {
+            titleBarStyle: 'hidden',
+            titleBarOverlay: {
+              color: '#08090b',
+              symbolColor: '#c9c9cf',
+              height: 46,
+            },
+          }
+        : {}),
+      webPreferences: {
+        preload: path.join(appRoot, 'electron', 'preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        spellcheck: false,
+        backgroundThrottling: false,
+      },
+    });
+
+    const devUrl = process.env.JUMPCUT_DEV_URL;
+    if (devUrl) {
+      win.loadURL(devUrl);
+    } else {
+      win.loadFile(path.join(appRoot, 'dist', 'index.html'));
+    }
+
+    win.once('ready-to-show', () => {
+      win?.show();
+    });
+
+    win.webContents.on('did-start-loading', () => {
+      rendererReady = false;
+    });
+
+    win.webContents.on('did-fail-load', (_event, code, description, url) => {
+      logError('did-fail-load', `${code} ${description} ${url}`);
+    });
+
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https:\/\//i.test(url)) void shell.openExternal(url);
+      return { action: 'deny' };
+    });
+
+    win.webContents.on('will-navigate', (event, url) => {
+      if (devUrl && url.startsWith(devUrl)) return;
+      event.preventDefault();
+    });
+
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+      if (input.key === 'F12' && !app.isPackaged) {
+        win?.webContents.toggleDevTools();
+        event.preventDefault();
+      }
+    });
+
+    win.on('closed', () => {
+      win = null;
+    });
+  }
+
+  function focusWindow() {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  }
+
+  function queueOpen(filePath) {
+    if (!filePath) return;
+    if (rendererReady && win && !win.isDestroyed()) {
+      win.webContents.send('external-open', filePath);
+    } else {
+      pendingPath = filePath;
+    }
+  }
+
+  function friendlyError(error) {
+    const message = String(error?.message ?? error ?? '');
+    if (/file not found|enoent|no such file/i.test(message)) {
+      return 'That file could not be found. It may have been moved or renamed.';
+    }
+    if (/no video track/i.test(message)) {
+      return 'This file does not contain a video track.';
+    }
+    if (/duration/i.test(message)) {
+      return 'Jumpcut could not determine the duration of this video.';
+    }
+    if (/not a file/i.test(message)) {
+      return 'That path is not a file.';
+    }
+    if (/could not read|process exited|ffprobe/i.test(message)) {
+      return 'Jumpcut could not read this video. It may be damaged or use an unsupported format.';
+    }
+    return message || 'Something went wrong.';
+  }
+
+  const handle = (channel, fn) => {
+    ipcMain.handle(channel, async (_event, ...args) => {
+      try {
+        return await fn(...args);
+      } catch (error) {
+        logError(channel, error);
+        return {
+          ok: false,
+          error: friendlyError(error),
+          detail: String(error?.message ?? error),
+        };
+      }
+    });
+  };
+
+  function registerIpc() {
+    handle('app:ready', () => {
+      rendererReady = true;
+      const filePath = pendingPath;
+      pendingPath = null;
+      return {
+        ok: true,
+        version: app.getVersion() || VERSION,
+        pendingPath: filePath,
+        platform: process.platform,
+      };
+    });
+
+    handle('file:open-dialog', async () => {
+      if (!win) return { ok: true, path: null };
+      const result = await dialog.showOpenDialog(win, {
+        title: 'Open video',
+        properties: ['openFile'],
+        filters: [
+          {
+            name: 'Video',
+            extensions: [
+              'mp4', 'm4v', 'mkv', 'mov', 'webm', 'avi', 'wmv', 'flv',
+              'mpg', 'mpeg', 'ts', 'm2ts', 'mts', '3gp', 'ogv',
+            ],
+          },
+          { name: 'All files', extensions: ['*'] },
+        ],
+      });
+      if (result.canceled || result.filePaths.length === 0) return { ok: true, path: null };
+      return { ok: true, path: result.filePaths[0] };
+    });
+
+    handle('file:save-dialog', async (defaultPath, ext) => {
+      if (!win) return { ok: true, path: null };
+      const extension = ext === 'webm' ? 'webm' : 'mp4';
+      const result = await dialog.showSaveDialog(win, {
+        title: 'Export clip',
+        defaultPath: typeof defaultPath === 'string' ? defaultPath : undefined,
+        filters: [
+          {
+            name: extension === 'webm' ? 'WebM video' : 'MP4 video',
+            extensions: [extension],
+          },
+        ],
+      });
+      if (result.canceled || !result.filePath) return { ok: true, path: null };
+      return { ok: true, path: result.filePath };
+    });
+
+    handle('file:open', async (filePath) => {
+      if (typeof filePath !== 'string' || !filePath.trim()) {
+        throw new Error('No file selected');
+      }
+      const resolved = path.resolve(filePath);
+      let stat;
+      try {
+        stat = fs.statSync(resolved);
+      } catch {
+        throw new Error('File not found');
+      }
+      if (!stat.isFile()) throw new Error('Not a file');
+
+      if (!media || !recents) throw new Error('Jumpcut is still starting');
+      const result = await media.openAndWarm(resolved);
+      recents.add(result.media);
+      win?.setTitle(`${result.media.name} — Jumpcut`);
+      return { ok: true, ...result };
+    });
+
+    handle('media:prepare-status', (id) => {
+      if (!media) throw new Error('Not ready');
+      return { ok: true, ...media.prepareStatus(id) };
+    });
+
+    handle('media:prepare', async (id, options) => {
+      if (!media) throw new Error('Not ready');
+      const result = await media.prepare(id, {
+        forceTranscode: Boolean(options?.forceTranscode),
+      });
+      return { ok: true, ...result };
+    });
+
+    handle('media:cancel-prepare', (id) => {
+      if (!media) return { ok: true, cancelled: false };
+      return { ok: true, cancelled: media.cancelPrepare(id) };
+    });
+
+    handle('media:visuals', (id) => {
+      if (!media) throw new Error('Not ready');
+      return { ok: true, ...media.visualsView(id) };
+    });
+
+    handle('recents:list', () => {
+      if (!recents || !server) throw new Error('Not ready');
+      const items = recents.list().map((item) => {
+        const thumbPath = path.join(visualsCacheDir(), item.id ?? '', '0.jpg');
+        return {
+          ...item,
+          thumbUrl: item.id && fs.existsSync(thumbPath) ? server.thumbUrl(item.id, 0) : null,
+        };
+      });
+      return { ok: true, items };
+    });
+
+    handle('recents:remove', (filePath) => {
+      recents?.remove(filePath);
+      return { ok: true };
+    });
+
+    handle('recents:clear', () => {
+      recents?.clear();
+      return { ok: true };
+    });
+
+    handle('trim:suggest-output', ({ mediaId, inPoint, outPoint, mode } = {}) => {
+      if (!media) throw new Error('Not ready');
+      const entry = media.getEntry(mediaId);
+      if (!entry) throw new Error('Open a video first');
+      const exportMode = mode === 'copy' ? 'copy' : 'precise';
+      if (exportMode === 'copy' && !entry.plan.copyable) {
+        throw new Error('This video needs precise mode');
+      }
+      const ext = exportMode === 'copy' ? entry.plan.copyExt : 'mp4';
+      const from = Math.max(0, Number(inPoint) || 0);
+      const to = Math.max(from, Number(outPoint) || 0);
+      const base = path.basename(entry.info.path, path.extname(entry.info.path));
+      const stamp = `${fileNameTime(from)}-${fileNameTime(to)}`;
+      const desired = path.join(
+        entry.info.dir,
+        `${safeFileName(base)}_trim_${stamp}.${ext}`,
+      );
+      return { ok: true, path: uniquePath(desired), ext };
+    });
+
+    handle('trim:start', (request) => {
+      if (!trim) throw new Error('Not ready');
+      return { ok: true, job: trim.start(request) };
+    });
+
+    handle('trim:status', (jobId) => {
+      if (!trim) throw new Error('Not ready');
+      return { ok: true, job: trim.status(jobId) };
+    });
+
+    handle('trim:cancel', (jobId) => {
+      if (!trim) return { ok: true, cancelled: false };
+      return { ok: true, cancelled: trim.cancel(jobId) };
+    });
+
+    handle('file:reveal', (filePath) => {
+      if (typeof filePath !== 'string' || !fs.existsSync(filePath)) {
+        throw new Error('That file no longer exists');
+      }
+      shell.showItemInFolder(filePath);
+      return { ok: true };
+    });
+
+    handle('app:open-external', async (url) => {
+      if (typeof url !== 'string' || !/^https:\/\//i.test(url)) {
+        throw new Error('Only https links are allowed');
+      }
+      await shell.openExternal(url);
+      return { ok: true };
+    });
+  }
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+
+  app.on('before-quit', (event) => {
+    if (quitting) return;
+    quitting = true;
+    event.preventDefault();
+    try {
+      trim?.cancelAll();
+    } catch {
+      /* ignore */
+    }
+    void media?.close();
+    const finish = () => {
+      try {
+        server?.close();
+      } catch {
+        /* ignore */
+      }
+      app.exit(0);
+    };
+    setTimeout(finish, 500).unref?.();
+  });
+}
+
+function findVideoArg(argv) {
+  for (let i = 1; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (!arg || arg.startsWith('-') || arg === '.' || arg === '--') continue;
+    try {
+      const resolved = path.resolve(arg);
+      const stat = fs.statSync(resolved);
+      if (stat.isFile() && (isVideoExtension(resolved) || /\.(mp4|mkv|mov|webm)$/i.test(arg))) {
+        return resolved;
+      }
+    } catch {
+      /* not a path */
+    }
+  }
+  return null;
+}
+
+function fileNameTime(seconds) {
+  const total = Math.max(0, Math.round(Number(seconds) || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(secs).padStart(2, '0');
+  return hours > 0 ? `${hours}h${mm}m${ss}s` : `${mm}m${ss}s`;
+}

@@ -1,0 +1,286 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ffmpegPath, ffprobePath } from './paths.mjs';
+import { parseRate } from './util.mjs';
+
+export class CommandError extends Error {
+  constructor(message, details = {}) {
+    super(message);
+    this.name = 'CommandError';
+    this.stderr = details.stderr ?? '';
+    this.code = details.code ?? null;
+  }
+}
+
+export class AbortError extends Error {
+  constructor() {
+    super('Cancelled');
+    this.name = 'AbortError';
+  }
+}
+
+function spawnProcess(bin, args, { signal, windowsHide = true } = {}) {
+  if (signal?.aborted) throw new AbortError();
+  return spawn(bin, args, {
+    windowsHide,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+function killProcess(child) {
+  if (!child || child.killed) return;
+  try {
+    child.kill('SIGTERM');
+  } catch {
+    /* already gone */
+  }
+  // ffmpeg normally exits promptly on SIGTERM. A delayed hard kill covers
+  // encoders that are stuck inside a blocking IO call.
+  setTimeout(() => {
+    if (!child.killed && child.exitCode === null) {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        /* already gone */
+      }
+    }
+  }, 2500).unref?.();
+}
+
+/** Run a process to completion, collecting its output. */
+export function runProcess(bin, args, { signal, timeoutMs = 0 } = {}) {
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawnProcess(bin, args, { signal });
+    } catch (err) {
+      reject(err);
+      return;
+    }
+
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    let timer = null;
+
+    const onAbort = () => {
+      killProcess(child);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => {
+        killProcess(child);
+        finish(new CommandError('Timed out', { stderr }));
+      }, timeoutMs);
+    }
+
+    const finish = (err, value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      if (err) reject(err);
+      else resolve(value);
+    };
+
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+      if (stdout.length > 4_000_000) stdout = stdout.slice(-2_000_000);
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+      if (stderr.length > 32_000) stderr = stderr.slice(-16_000);
+    });
+    child.on('error', (err) => finish(err));
+    child.on('close', (code) => {
+      if (signal?.aborted) {
+        finish(new AbortError());
+        return;
+      }
+      if (code === 0) finish(null, { stdout, stderr });
+      else finish(new CommandError(`Process exited with code ${code}`, { stderr, code }));
+    });
+  });
+}
+
+/** Quickly read a media file's stream and format information. */
+export async function probe(filePath) {
+  let stat;
+  try {
+    stat = fs.statSync(filePath);
+  } catch {
+    throw new CommandError('File not found');
+  }
+  if (!stat.isFile()) throw new CommandError('Not a file');
+
+  const { stdout } = await runProcess(
+    ffprobePath(),
+    [
+      '-v', 'error',
+      '-print_format', 'json',
+      '-show_format',
+      '-show_streams',
+      filePath,
+    ],
+    { timeoutMs: 30_000 },
+  );
+
+  let data;
+  try {
+    data = JSON.parse(stdout);
+  } catch {
+    throw new CommandError('Could not read media information');
+  }
+
+  const streams = Array.isArray(data.streams) ? data.streams : [];
+  const video = streams.find(
+    (s) => s.codec_type === 'video' && !s.disposition?.attached_pic,
+  );
+  if (!video) throw new CommandError('This file has no video track');
+
+  const audio = streams.find((s) => s.codec_type === 'audio');
+  const format = data.format ?? {};
+  const duration = Number(format.duration) || Number(video.duration) || 0;
+  if (!Number.isFinite(duration) || duration <= 0) {
+    throw new CommandError('Could not determine the video duration');
+  }
+
+  const rotation = Math.abs(
+    Number(
+      video.tags?.rotate ??
+        video.side_data_list?.find((entry) => entry.rotation !== undefined)?.rotation ??
+        0,
+    ) || 0,
+  );
+
+  return {
+    path: filePath,
+    name: path.basename(filePath),
+    dir: path.dirname(filePath),
+    ext: path.extname(filePath).slice(1).toLowerCase(),
+    container: String(format.format_name ?? '').split(',')[0] || '',
+    size: stat.size,
+    mtimeMs: Math.round(stat.mtimeMs),
+    duration,
+    width: Number(video.width) || 0,
+    height: Number(video.height) || 0,
+    rotation,
+    fps: parseRate(video.avg_frame_rate, parseRate(video.r_frame_rate, 30)),
+    videoCodec: String(video.codec_name ?? 'unknown'),
+    videoProfile: String(video.profile ?? ''),
+    pixFmt: String(video.pix_fmt ?? ''),
+    colorTransfer: String(video.color_transfer ?? ''),
+    bitrate: Number(format.bit_rate) || Number(video.bit_rate) || 0,
+    hasAudio: Boolean(audio),
+    audioCodec: audio ? String(audio.codec_name ?? 'unknown') : null,
+    audioChannels: audio ? Number(audio.channels) || 0 : 0,
+    audioSampleRate: audio ? Number(audio.sample_rate) || 0 : 0,
+  };
+}
+
+function parseProgressTime(key, value) {
+  if (key === 'out_time_us' || key === 'out_time_ms') {
+    const us = Number(value);
+    return Number.isFinite(us) && us > 0 ? us / 1_000_000 : 0;
+  }
+  if (key === 'out_time') {
+    const parts = String(value).split(':').map(Number);
+    if (parts.length === 3 && parts.every(Number.isFinite)) {
+      return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    }
+  }
+  return 0;
+}
+
+/**
+ * Run ffmpeg while reporting progress. ffmpeg's `-progress pipe:1` output is
+ * parsed into { seconds, percent, speed }.
+ */
+export function runFfmpeg(args, { duration = 0, signal, onProgress } = {}) {
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawnProcess(ffmpegPath(), args, { signal });
+    } catch (err) {
+      reject(err);
+      return;
+    }
+
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    let seconds = 0;
+    let speed = '';
+
+    const onAbort = () => killProcess(child);
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      if (err) reject(err);
+      else resolve({ seconds, stderr });
+    };
+
+    const report = (force = false) => {
+      if (!onProgress) return;
+      const percent = duration > 0 ? Math.max(0, Math.min(99.9, (seconds / duration) * 100)) : 0;
+      onProgress({
+        seconds,
+        percent,
+        speed,
+        done: force,
+      });
+    };
+
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+      const lines = stdout.split(/\r?\n/);
+      stdout = lines.pop() ?? '';
+      for (const line of lines) {
+        const eq = line.indexOf('=');
+        if (eq < 0) continue;
+        const key = line.slice(0, eq).trim();
+        const value = line.slice(eq + 1).trim();
+        if (key === 'out_time_us' || key === 'out_time_ms') {
+          seconds = parseProgressTime(key, value);
+        } else if (key === 'out_time') {
+          const parsed = parseProgressTime(key, value);
+          if (parsed > 0) seconds = parsed;
+        } else if (key === 'speed') {
+          speed = value;
+          report();
+        } else if (key === 'progress') {
+          report(value === 'end');
+        }
+      }
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+      if (stderr.length > 32_000) stderr = stderr.slice(-16_000);
+    });
+    child.on('error', (err) => finish(err));
+    child.on('close', (code) => {
+      if (signal?.aborted) {
+        finish(new AbortError());
+        return;
+      }
+      if (code === 0) finish(null);
+      else finish(new CommandError(`ffmpeg failed (${code})`, { stderr, code }));
+    });
+  });
+}
+
+export function containerArgs(target, { videoCodec = '' } = {}) {
+  if (target === 'webm') return ['-f', 'webm'];
+  const args = ['-movflags', '+faststart', '-f', 'mp4'];
+  if (videoCodec === 'hevc') args.push('-tag:v', 'hvc1');
+  return args;
+}

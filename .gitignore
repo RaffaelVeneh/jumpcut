@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+release/
+.vite/
+
+# Local test fixtures and captured artifacts
+test-media/
+test-output/
+/screenshots/
+/build/icon-preview-*.png
+
+# Logs and environment
+*.log
+.env
+.env.*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
