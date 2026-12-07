@@ -33,6 +33,45 @@ npm run dist:dir
 npm run test:smoke -- --packaged
 ```
 
+## Build and package
+
+```powershell
+npm run build       # type-check + Vite renderer build
+npm start           # build, then launch Electron
+npm run dist        # build + NSIS installer + stable-name copy
+npm run dist:dir    # unpacked app for quick packaged testing
+```
+
+`npm run dist` writes:
+
+- `release/Jumpcut-Setup-<version>.exe` — versioned installer
+- `release/Jumpcut-Setup.exe` — copy of the newest installer, used by the
+  README's stable download link
+- `release/win-unpacked/` — the installed app layout, handy for tests
+
+The installer bundles `ffmpeg.exe`, `ffprobe.exe`, the app icon, and the license
+files. No system FFmpeg or Node.js is required at runtime.
+
+`npm run docs:shots` regenerates the README screenshots. It creates a demo clip
+in `test-media/` if needed.
+
+## Architecture
+
+- The main process opens a loopback HTTP server with a random token and serves
+  media with HTTP Range support. The renderer never gets filesystem access.
+- `plan.mjs` decides between **direct**, **remux**, **remux-audio**, and
+  **transcode**. Direct playback sends the original file; remux copies the
+  compressed streams; only transcode decodes the video.
+- Prepared files are cached under `%APPDATA%\Jumpcut\cache\media` by
+  `path + size + mtime`.
+- Thumbnails and waveform are generated in the background into
+  `%APPDATA%\Jumpcut\cache\visuals`.
+- Trim and prepare jobs are FFmpeg child processes with `-progress` parsing.
+  Jobs can be cancelled and temporary files are cleaned up.
+- The renderer is vanilla TypeScript. Everything privileged goes through
+  `electron/preload.cjs` and IPC; Node integration is off and the renderer is
+  sandboxed.
+
 ## Code map
 
 - `electron/lib/plan.mjs` — the decision table for direct play, remux, or
@@ -46,6 +85,39 @@ npm run test:smoke -- --packaged
 
 Renderer code must not use Node APIs. Everything privileged goes through
 `electron/preload.cjs` and IPC.
+
+## Releasing
+
+The README's primary download button points at the **latest** GitHub Release
+asset:
+
+```
+../../releases/latest/download/Jumpcut-Setup.exe
+```
+
+To publish a release:
+
+1. Bump `version` in `package.json`.
+2. Run `npm ci` and `npm run dist`.
+3. Commit the version bump.
+4. Create and push a version tag, for example `v0.1.0`:
+
+   ```powershell
+   git tag v0.1.0
+   git push origin main --tags
+   ```
+
+The `build` workflow runs on the tag, builds the installer, and publishes a
+non-draft GitHub Release containing both `Jumpcut-Setup-<version>.exe` and the
+stable `Jumpcut-Setup.exe` asset. No manual upload is required.
+
+If you are not using CI, create a GitHub Release manually and attach both files
+from `release/`. Keep the stable filename exactly `Jumpcut-Setup.exe`, otherwise
+the README button will break.
+
+The build is unsigned by default. For public distribution, add a Windows code
+signing certificate through electron-builder's `CSC_LINK` / `CSC_KEY_PASSWORD`
+environment variables; otherwise SmartScreen warnings are expected.
 
 ## Style
 
