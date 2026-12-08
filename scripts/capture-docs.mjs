@@ -44,11 +44,11 @@ const feed = http.createServer((_request, response) => {
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(
     JSON.stringify({
-      tag_name: 'v0.2.0',
-      name: 'Jumpcut 0.2.0',
-      body: 'Fast copy for more files, every audio track, and cancellable background work.',
+      tag_name: 'v0.2.1',
+      name: 'Jumpcut 0.2.1',
+      body: 'Full-bleed video and display scaling.',
       published_at: new Date().toISOString(),
-      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.2.0',
+      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.2.1',
       assets: [],
     }),
   );

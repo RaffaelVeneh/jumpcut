@@ -83,6 +83,10 @@ try {
   assert(state.media?.name === 'clip.mp4', 'CLI file opens in the player');
   assert(Math.abs((state.media?.duration ?? 0) - 24) < 0.5, 'duration metadata is read');
   assert(state.media?.plan.mode === 'direct', 'MP4/H.264 opens directly');
+  assert(
+    (await page.evaluate(() => document.querySelector('#workspace')?.dataset.videoFit)) === 'fit',
+    'video defaults to fit-to-window',
+  );
 
   await page
     .waitForFunction(() => document.querySelectorAll('#tl-strip img.is-loaded').length >= 12, undefined, {
@@ -98,9 +102,18 @@ try {
 
   await page.click('#btn-play');
   await page.mouse.move(720, 400);
-  await page.waitForTimeout(1300);
+  await page.waitForTimeout(150);
   state = await page.evaluate(() => window.__jumpcut.getState());
-  assert(state.controlsHidden === true, 'controls auto-hide during playback away from the deck');
+  assert(state.controlsHidden === true, 'controls hide immediately during playback away from the deck');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(120);
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(state.controlsHidden === true, 'arrow-key seek does not reveal the deck');
+  assert((await page.locator('#stage-pill').textContent())?.includes('»'), 'forward seek direction is shown on the video');
+  await page.screenshot({ path: path.join(shots, '14-hidden-seek.png') });
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(100);
+  assert((await page.locator('#stage-pill').textContent())?.includes('«'), 'backward seek direction is shown on the video');
   await page.keyboard.press('Space');
   await page.waitForTimeout(300);
   state = await page.evaluate(() => window.__jumpcut.getState());
@@ -235,6 +248,16 @@ try {
   await page.waitForSelector('#settings-scrim:not([hidden])');
   await page.waitForTimeout(200);
   await page.screenshot({ path: path.join(shots, '05-settings.png') });
+  await page.selectOption('#setting-video-fit', 'actual');
+  assert(
+    (await page.evaluate(() => document.querySelector('#workspace')?.dataset.videoFit)) === 'actual',
+    'actual-size display mode applies live',
+  );
+  await page.selectOption('#setting-video-fit', 'fit');
+  assert(
+    (await page.evaluate(() => document.querySelector('#workspace')?.dataset.videoFit)) === 'fit',
+    'fit-to-window display mode applies live',
+  );
   await page.fill('#setting-forward', '10');
   await page.click('#btn-save-settings');
   await page.evaluate(() => document.activeElement?.blur?.());
@@ -258,7 +281,7 @@ try {
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.2.0', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.2.1', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });

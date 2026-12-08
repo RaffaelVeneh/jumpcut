@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.1 — 2026-12-08
+
+**Full-bleed video and display scaling**
+
+- **Video fills the player edge-to-edge** — removed the stage padding, rounded corners, and drop shadow. The video is now flush with the player bounds.
+- **New Settings → Video display → Size on screen**
+  - **Fit to window** (default) scales the video up or down to use all available space.
+  - **Actual size** keeps the source pixel size and only shrinks when the window is smaller.
+- The choice applies live, follows into fullscreen, and is remembered between sessions.
+- **Immediate auto-hide** — during playback, the deck now disappears the moment the pointer leaves it, with no 950 ms delay. The bottom reveal strip still brings it back.
+- **Seek feedback without the deck** — pressing `←`/`→` or `J`/`L` while the deck is hidden no longer opens it. A short `« 5s` / `5s »` pill shows the jump direction and amount.
+
 ## 0.2.0 — 2026-12-08
 
 **Copy more files, keep every audio track, cancel cleanly**

@@ -13,6 +13,7 @@ const DEFAULTS: Settings = {
   speed: 1,
   autoHideControls: true,
   autoCheckUpdates: true,
+  videoFit: 'fit',
   lastExportDir: '',
 };
 
@@ -33,6 +34,7 @@ function normalize(input: Partial<Settings> | null | undefined): Settings {
     speed: normalizeNumber(input?.speed, DEFAULTS.speed, 0.25, 4),
     autoHideControls: Boolean(input?.autoHideControls ?? DEFAULTS.autoHideControls),
     autoCheckUpdates: Boolean(input?.autoCheckUpdates ?? DEFAULTS.autoCheckUpdates),
+    videoFit: input?.videoFit === 'actual' ? 'actual' : 'fit',
     lastExportDir: typeof input?.lastExportDir === 'string' ? input.lastExportDir : DEFAULTS.lastExportDir,
   };
 }

@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
 >
-> [All releases](../../releases) · [What’s new in 0.2.0](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.2.1](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -32,8 +32,9 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 - **Audio doesn’t force a video re-encode.** Fast copy copies the video, converts only incompatible audio, and keeps every audio track with its language tags.
 - **Quick jump that fits you.** The ← and → keys use separate amounts you choose — 5s back and 15s forward, 3s/10s, whatever. Defaults are **5s / 15s**.
 - **Right-click the jump buttons** to edit just that amount, or jump into Settings.
-- **Auto-hide controls.** While playing, the deck gets out of the way when your pointer leaves it, and comes back when you move to the bottom edge. Pausing brings it back. On by default; toggle it in the deck or Settings.
+- **Auto-hide controls.** While playing, the deck disappears immediately when your pointer leaves it and comes back when you move to the bottom edge. Pausing brings it back. On by default; toggle it in the deck or Settings.
 - **Keyframe-aware fast cuts.** Cyan markers show where fast copy will actually start. Jumpcut warns when the cut begins before your in point and can snap the in point to that keyframe.
+- **Edge-to-edge video with two display modes.** Fit to window (default) scales even small videos up to the available space; Actual size keeps native pixels. The video has no rounded corners or stage padding.
 - **A real player too.** Timeline with thumbnails and waveform, playback speed, volume, frame stepping, fullscreen, selection looping, and recent files.
 - **MKV without pain.** H.264/H.265 MKV is remuxed to MP4; VP9/AV1 is remuxed to WebM. Cached for the next open.
 - **One-time conversion** for codecs the built-in player can’t decode (FFV1, ProRes, etc.). The H.264 copy is cached.
@@ -79,7 +80,7 @@ Exports never overwrite an existing file, even if another process creates that n
 | Key | Action |
 | --- | --- |
 | `Space` / `K` | Play / pause |
-| `←` / `→` | Jump back / forward by your configured amounts |
+| `←` / `→` | Jump back / forward by your configured amounts; shows `« 5s` / `5s »` without opening the deck |
 | `Shift` + `←` / `→` | Nudge 1 second |
 | `J` / `L` | Jump back / forward |
 | `,` / `.` | Previous / next frame |

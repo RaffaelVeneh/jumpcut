@@ -7,6 +7,19 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.2.1',
+    date: '2026-12-08',
+    title: 'Full-bleed video and display scaling',
+    items: [
+      'The video pane is now flush with the player edges — no rounded corners, drop shadow, or stage padding.',
+      'New Settings → Video display → Size on screen: Fit to window is the default and scales smaller videos up to use all available space.',
+      'Actual size keeps the source pixel size and only shrinks when the window is smaller.',
+      'Fit and Actual apply live, including fullscreen, and are remembered between sessions.',
+      'Auto-hide is now immediate: the deck disappears as soon as the pointer leaves it during playback.',
+      'Arrow-key seeking no longer opens the hidden deck; a short « 5s / 5s » pill shows the jump direction and amount instead.',
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-08',
     title: 'Copy more files, keep every audio track, cancel cleanly',

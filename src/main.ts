@@ -119,6 +119,7 @@ const ui = {
   settingRememberSpeed: byId<HTMLInputElement>('setting-remember-speed'),
   settingAutoHide: byId<HTMLInputElement>('setting-auto-hide'),
   settingAutoUpdates: byId<HTMLInputElement>('setting-auto-updates'),
+  settingVideoFit: byId<HTMLSelectElement>('setting-video-fit'),
   resetSettings: byId<HTMLButtonElement>('btn-reset-settings'),
   saveSettings: byId<HTMLButtonElement>('btn-save-settings'),
   shortcutsFromSettings: byId<HTMLButtonElement>('btn-shortcuts-settings'),
@@ -197,7 +198,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.2.0';
+let appVersion = '0.2.1';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -233,7 +234,7 @@ const player = new Player(ui.video, {
     if (!playing) {
       showControls();
     } else if (settings.get().autoHideControls) {
-      scheduleControlsHide(1200);
+      hideControlsNow();
     }
     updateBigPlay();
   },
@@ -774,7 +775,8 @@ function syncTrimUI(): void {
 function jump(delta: number): void {
   if (!media) return;
   player.skip(delta);
-  showStagePill(`${delta > 0 ? '+' : '−'}${Math.abs(delta).toFixed(Number.isInteger(delta) ? 0 : 1)}s`);
+  const amount = `${Math.abs(delta).toFixed(Number.isInteger(delta) ? 0 : 1)}s`;
+  showStagePill(delta < 0 ? `« ${amount}` : `${amount} »`);
 }
 
 function togglePlay(): void {
@@ -939,6 +941,15 @@ function scheduleControlsHide(delay = 950): void {
   }, delay);
 }
 
+/** Auto-hide without a delay once the pointer has left the deck. */
+function hideControlsNow(force = false): void {
+  window.clearTimeout(autoHideTimer);
+  autoHideTimer = 0;
+  if (!autoHideAllowed()) return;
+  if (!force && (pointerInsideControls() || pointerNearRevealZone())) return;
+  setControlsHidden(true);
+}
+
 function bumpControls(): void {
   if (!settings.get().autoHideControls) return;
   showControls();
@@ -954,17 +965,18 @@ function handleAutoHidePointer(event: PointerEvent): void {
     return;
   }
   if (!controlsHidden) {
-    if (pointerInsideControls()) {
+    if (pointerInsideControls() || pointerNearRevealZone()) {
       window.clearTimeout(autoHideTimer);
       autoHideTimer = 0;
       return;
     }
-    scheduleControlsHide(950);
+    hideControlsNow();
     return;
   }
   if (pointerNearRevealZone()) {
+    // Reveal on the bottom edge; don't immediately hide while the pointer is
+    // still in the reveal strip.
     showControls();
-    scheduleControlsHide(1600);
   }
 }
 
@@ -1030,6 +1042,7 @@ async function toggleFullscreen(): Promise<void> {
 /* ── Settings ───────────────────────────────────────────────── */
 
 function applySettingsToUi(next: Settings): void {
+  ui.workspace.dataset.videoFit = next.videoFit;
   ui.homeSkipBack.textContent = skipLabel(next.skipBack);
   ui.homeSkipForward.textContent = skipLabel(next.skipForward);
   ui.skipBackLabel.textContent = skipLabel(next.skipBack);
@@ -1072,6 +1085,7 @@ function syncSettingForm(next: Settings): void {
   ui.settingRememberSpeed.checked = next.rememberSpeed;
   ui.settingAutoHide.checked = next.autoHideControls;
   ui.settingAutoUpdates.checked = next.autoCheckUpdates;
+  if (document.activeElement !== ui.settingVideoFit) ui.settingVideoFit.value = next.videoFit;
   updatePresetStates(next);
 }
 
@@ -1759,7 +1773,16 @@ function onKeyDown(event: KeyboardEvent): void {
 
   if (!media) return;
 
-  bumpControls();
+  // Seeking from the keyboard should not pull up the whole deck when it is
+  // hidden. The stage pill shows the direction and amount instead.
+  const seekKey =
+    key === 'ArrowLeft' ||
+    key === 'ArrowRight' ||
+    key === 'j' ||
+    key === 'J' ||
+    key === 'l' ||
+    key === 'L';
+  if (!seekKey) bumpControls();
 
   switch (key) {
     case ' ':
@@ -2029,6 +2052,11 @@ function bindUi(): void {
       void checkForUpdates(false);
     }
   });
+  ui.settingVideoFit.addEventListener('change', () => {
+    const videoFit = ui.settingVideoFit.value === 'actual' ? 'actual' : 'fit';
+    settings.update({ videoFit });
+    showStagePill(videoFit === 'fit' ? 'Video: fit to window' : 'Video: actual size');
+  });
   ui.shortcutsFromSettings.addEventListener('click', () => {
     closeSettings();
     openShortcuts();
@@ -2069,7 +2097,10 @@ function bindUi(): void {
   ui.deckReveal.addEventListener('pointerenter', () => {
     if (!controlsHidden) return;
     showControls();
-    scheduleControlsHide(1600);
+  });
+  ui.workspace.addEventListener('pointerleave', () => {
+    if (!settings.get().autoHideControls || !media) return;
+    hideControlsNow(true);
   });
   ui.deck.addEventListener('focusin', () => showControls());
   window.addEventListener('resize', () => {
