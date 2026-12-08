@@ -29,6 +29,11 @@ jobs:
 
       - name: Build and package
         run: npm run dist
+        env:
+          # Optional Authenticode signing. Leave these secrets unset for unsigned builds.
+          # New certificates are usually hardware/cloud-backed; see docs/CODE_SIGNING.md.
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

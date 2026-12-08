@@ -20,7 +20,7 @@
 
 Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are bundled.
 
-**About the SmartScreen warning:** current builds are unsigned, so Windows may show “Windows protected your PC”. Choose **More info → Run anyway** if you trust the build. Code signing is the clean fix for public distribution.
+**About the SmartScreen warning:** current builds are unsigned, so Windows may show “Windows protected your PC”. Choose **More info → Run anyway** if you trust the build. Code signing is the clean long-term fix; signing options and the exact process are in [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 
 **To uninstall:** Windows Settings → Apps → Installed apps → Jumpcut → Uninstall. Cached converted files are kept unless you remove `%APPDATA%\Jumpcut`.
 
@@ -120,7 +120,7 @@ Automatic checks can be disabled in **Settings → Playback → Check for update
 - Precise export uses the `libx264` software encoder; hardware encoding is a future optimization.
 - HEVC playback depends on the platform decoder; Jumpcut falls back to conversion when it fails.
 - No batch queue, transitions, effects, or multi-track editing. This is a player and trimmer, not an NLE.
-- The installer is unsigned.
+- The installer is unsigned. See [code signing](docs/CODE_SIGNING.md) for why signing is not an automatic antivirus whitelist and how to sign future releases.
 
 ## Created by
 

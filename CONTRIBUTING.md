@@ -121,9 +121,12 @@ If you are not using CI, create a GitHub Release manually and attach both files
 from `release/`. Keep the stable filename exactly `Jumpcut-Setup.exe`, otherwise
 the README button will break.
 
-The build is unsigned by default. For public distribution, add a Windows code
-signing certificate through electron-builder's `CSC_LINK` / `CSC_KEY_PASSWORD`
-environment variables; otherwise SmartScreen warnings are expected.
+The build is unsigned by default. For public distribution, see
+[docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) for certificate options, SignPath
+Foundation, hardware-token requirements, verification, and SmartScreen/AV
+handling. If you have a PFX-compatible certificate, set `CSC_LINK` and
+`CSC_KEY_PASSWORD`; otherwise use the CA's cloud-signing integration. The CI
+workflow already passes those secrets when present.
 
 ## Style
 
