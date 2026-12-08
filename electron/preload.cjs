@@ -26,6 +26,17 @@ contextBridge.exposeInMainWorld('jumpcut', {
   cancelTrim: (jobId) => ipcRenderer.invoke('trim:cancel', jobId),
   reveal: (filePath) => ipcRenderer.invoke('file:reveal', filePath),
   openExternal: (url) => ipcRenderer.invoke('app:open-external', url),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  skipUpdate: (version) => ipcRenderer.invoke('update:skip', version),
+  remindUpdate: (version) => ipcRenderer.invoke('update:remind', version),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  reinstall: () => ipcRenderer.invoke('update:reinstall'),
+  onUpdateProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('update:progress', listener);
+    return () => ipcRenderer.removeListener('update:progress', listener);
+  },
   onExternalOpen: (callback) => {
     const listener = (_event, filePath) => callback(filePath);
     ipcRenderer.on('external-open', listener);

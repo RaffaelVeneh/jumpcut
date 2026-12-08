@@ -58,6 +58,11 @@ try {
     { timeout: 30_000 },
   );
   await page.waitForTimeout(500);
+  await page.mouse.move(900, 880);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
   await page.evaluate(() => {
     const video = document.querySelector('video');
     if (video) video.currentTime = 7.4;
@@ -86,6 +91,10 @@ try {
   await page.click('#btn-settings');
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shots, 'settings.png') });
+  await page.click('#btn-about-settings');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(shots, 'about.png') });
+  await page.click('#btn-done-about');
   console.log('Docs screenshots written to', shots);
 } finally {
   await app.evaluate(async ({ app }) => app.exit(0)).catch(() => {});

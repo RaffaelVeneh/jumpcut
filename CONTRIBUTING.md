@@ -20,11 +20,17 @@ npm run typecheck
 npm run build
 npm run test:media
 npm run test:smoke
+npm run test:update
 ```
 
 The smoke test launches Electron with Playwright and writes screenshots to
 `screenshots/` (gitignored). It covers direct MP4 playback, configurable jumps,
-fast and precise trims, MKV remuxing, and the FFV1 conversion path.
+auto-hide, the skip-button context menu, About, fast and precise trims, MKV
+remuxing, and the FFV1 conversion path.
+
+`test:update` points the app at a local mock GitHub release feed and verifies
+the update prompt, remind-later, about status, manual check, and skip-version
+flow without downloading an installer.
 
 If you touch packaging, also run:
 

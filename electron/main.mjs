@@ -5,6 +5,7 @@ import { startMediaServer } from './lib/server.mjs';
 import { MediaService, pruneMediaCache, pruneVisualsCache } from './lib/media.mjs';
 import { TrimService } from './lib/trim.mjs';
 import { RecentStore } from './lib/recents.mjs';
+import { UpdateService } from './lib/updates.mjs';
 import { logError } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
 import { isVideoExtension, safeFileName, uniquePath } from './lib/util.mjs';
@@ -34,6 +35,7 @@ function run() {
   let server = null;
   let trim = null;
   let recents = null;
+  let updates = null;
   let pendingPath = findVideoArg(process.argv);
   let rendererReady = false;
   let quitting = false;
@@ -65,6 +67,7 @@ function run() {
     media = new MediaService(server);
     trim = new TrimService(media);
     recents = new RecentStore(recentFilePath());
+    updates = new UpdateService({ getWindow: () => win });
 
     registerIpc();
     createWindow();
@@ -379,6 +382,36 @@ function run() {
       }
       await shell.openExternal(url);
       return { ok: true };
+    });
+
+    handle('update:check', async () => {
+      if (!updates) throw new Error('Not ready');
+      return { ok: true, release: await updates.check() };
+    });
+
+    handle('update:skip', (version) => {
+      if (!updates) throw new Error('Not ready');
+      return { ok: true, ...updates.skip(version) };
+    });
+
+    handle('update:remind', (version) => {
+      if (!updates) throw new Error('Not ready');
+      return { ok: true, ...updates.remind(version) };
+    });
+
+    handle('update:download', async () => {
+      if (!updates) throw new Error('Not ready');
+      return { ok: true, ...(await updates.download()) };
+    });
+
+    handle('update:install', () => {
+      if (!updates) throw new Error('Not ready');
+      return { ok: true, ...updates.install() };
+    });
+
+    handle('update:reinstall', async () => {
+      if (!updates) throw new Error('Not ready');
+      return { ok: true, ...(await updates.reinstall()) };
     });
   }
 

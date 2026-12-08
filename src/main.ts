@@ -10,6 +10,7 @@ import {
   formatTime,
   skipLabel,
 } from './format';
+import { LATEST_RELEASE } from './changelog';
 import { Player } from './player';
 import { SettingsStore } from './settings';
 import { Timeline } from './timeline';
@@ -22,6 +23,8 @@ import type {
   PrepareState,
   RecentItem,
   Settings,
+  UpdateProgress,
+  UpdateRelease,
 } from './types';
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -49,6 +52,7 @@ const ui = {
   recentsList: byId('recents-list'),
   clearRecents: byId<HTMLButtonElement>('btn-clear-recents'),
   shortcutsHome: byId<HTMLButtonElement>('btn-shortcuts-home'),
+  aboutHome: byId<HTMLButtonElement>('btn-about-home'),
 
   stage: byId('stage'),
   stageFrame: byId('stage-frame'),
@@ -100,6 +104,9 @@ const ui = {
   fullscreenButton: byId<HTMLButtonElement>('btn-fullscreen'),
   exportButton: byId<HTMLButtonElement>('btn-export'),
   transportRight: document.querySelector<HTMLElement>('.transport-right')!,
+  deck: byId('deck'),
+  deckReveal: byId('deck-reveal'),
+  autoHideButton: byId<HTMLButtonElement>('btn-auto-hide'),
 
   dropOverlay: byId('drop-overlay'),
 
@@ -109,13 +116,64 @@ const ui = {
   settingForward: byId<HTMLInputElement>('setting-forward'),
   settingLoop: byId<HTMLInputElement>('setting-loop'),
   settingRememberSpeed: byId<HTMLInputElement>('setting-remember-speed'),
+  settingAutoHide: byId<HTMLInputElement>('setting-auto-hide'),
+  settingAutoUpdates: byId<HTMLInputElement>('setting-auto-updates'),
   resetSettings: byId<HTMLButtonElement>('btn-reset-settings'),
   saveSettings: byId<HTMLButtonElement>('btn-save-settings'),
   shortcutsFromSettings: byId<HTMLButtonElement>('btn-shortcuts-settings'),
+  aboutFromSettings: byId<HTMLButtonElement>('btn-about-settings'),
 
   shortcutsScrim: byId('shortcuts-scrim'),
   shortcutsClose: byId<HTMLButtonElement>('btn-close-shortcuts'),
   shortcutsDone: byId<HTMLButtonElement>('btn-done-shortcuts'),
+
+  skipMenu: byId('skip-menu'),
+  skipMenuLabel: byId('skip-menu-label'),
+  skipMenuEditLabel: byId('skip-menu-edit-label'),
+
+  jumpScrim: byId('jump-scrim'),
+  jumpTitle: byId('jump-title'),
+  jumpDesc: byId('jump-desc'),
+  jumpValue: byId<HTMLInputElement>('jump-value'),
+  jumpPresets: byId('jump-presets'),
+  jumpSave: byId<HTMLButtonElement>('btn-save-jump'),
+  jumpCancel: byId<HTMLButtonElement>('btn-cancel-jump'),
+  jumpClose: byId<HTMLButtonElement>('btn-close-jump'),
+
+  aboutScrim: byId('about-scrim'),
+  aboutClose: byId<HTMLButtonElement>('btn-close-about'),
+  aboutDone: byId<HTMLButtonElement>('btn-done-about'),
+  aboutVersion: byId('about-version'),
+  aboutReleaseVersion: byId('about-release-version'),
+  aboutReleaseNotes: byId('about-release-notes'),
+  aboutUpdateStatus: byId('about-update-status'),
+  aboutUpdateVersion: byId('about-update-version'),
+  aboutUpdateProgress: byId('about-update-progress'),
+  aboutUpdateProgressFill: byId('about-update-progress-fill'),
+  aboutUpdateProgressText: byId('about-update-progress-text'),
+  checkUpdates: byId<HTMLButtonElement>('btn-check-updates'),
+  reinstall: byId<HTMLButtonElement>('btn-reinstall'),
+  portfolio: byId<HTMLButtonElement>('btn-portfolio'),
+  github: byId<HTMLButtonElement>('btn-github'),
+  license: byId<HTMLButtonElement>('btn-license'),
+  fullChangelog: byId<HTMLButtonElement>('btn-full-changelog'),
+
+  updateScrim: byId('update-scrim'),
+  updateKicker: byId('update-kicker'),
+  updateTitle: byId('update-title'),
+  updateSub: byId('update-sub'),
+  updateNotes: byId('update-notes'),
+  updateProgressWrap: byId('update-progress-wrap'),
+  updateProgress: byId('update-progress'),
+  updateProgressText: byId('update-progress-text'),
+  updateProgressPercent: byId('update-progress-percent'),
+  updateError: byId('update-error'),
+  updateActions: byId('update-actions'),
+  updateNow: byId<HTMLButtonElement>('btn-update-now'),
+  updateRemind: byId<HTMLButtonElement>('btn-remind-update'),
+  updateSkip: byId<HTMLButtonElement>('btn-skip-update'),
+  updateClose: byId<HTMLButtonElement>('btn-close-update'),
+  updateDone: byId<HTMLButtonElement>('btn-update-done'),
 };
 
 const settings = new SettingsStore();
@@ -134,8 +192,22 @@ let visualsTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
+let appVersion = '0.1.1';
+let controlsHidden = false;
+let autoHideTimer = 0;
+let lastAutoHideSetting = true;
+let pointerX = -1;
+let pointerY = -1;
+let skipMenuDirection: 'back' | 'forward' = 'forward';
+let jumpDirection: 'back' | 'forward' = 'forward';
+let updateInfo: UpdateRelease | null = null;
+let updatePromptShown = false;
+let updateDownloading = false;
+let autoCheckStarted = false;
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+const GITHUB_URL = 'https://github.com/RaffaelVeneh/jumpcut';
+const PORTFOLIO_URL = 'https://vincentrafnh.dev/';
 
 const player = new Player(ui.video, {
   onTime(time) {
@@ -190,9 +262,12 @@ const trimPanel = new TrimPanel({
   setInAtPlayhead: () => setInAt(player.currentTime),
   setOutAtPlayhead: () => setOutAt(player.currentTime),
   clearRange: () => clearRange(),
-  onOpen: () => closeSpeedMenu(),
+  onOpen: () => {
+    closeSpeedMenu();
+    showControls();
+  },
   onClose: () => {
-    /* no-op */
+    scheduleControlsHide(900);
   },
 });
 
@@ -221,11 +296,17 @@ async function init(): Promise<void> {
     return;
   }
 
-  ui.version.textContent = `v${ready.version}`;
+  appVersion = ready.version;
+  ui.version.textContent = `v${appVersion}`;
+  ui.aboutVersion.textContent = `v${appVersion}`;
+  ui.aboutUpdateVersion.textContent = `You’re on v${appVersion}`;
+  renderAboutContent();
+
   window.jumpcut.onExternalOpen((filePath) => {
     closeAllPanels();
     void openFile(filePath);
   });
+  window.jumpcut.onUpdateProgress((progress) => handleUpdateProgress(progress));
 
   await refreshRecents();
 
@@ -255,6 +336,9 @@ async function init(): Promise<void> {
       paused: player.paused,
       inPoint: rangeIn,
       outPoint: rangeOut,
+      controlsHidden,
+      updatePromptOpen: !ui.updateScrim.hidden,
+      updateVersion: updateInfo?.version ?? null,
     }),
     setRange: (inPoint: number, outPoint: number) => {
       rangeIn = clamp(inPoint, 0, player.duration || media?.duration || 0);
@@ -270,6 +354,13 @@ async function init(): Promise<void> {
   if (ready.pendingPath) {
     await openFile(ready.pendingPath);
   }
+
+  window.setTimeout(() => {
+    if (!settings.get().autoCheckUpdates) return;
+    if (autoCheckStarted) return;
+    autoCheckStarted = true;
+    void checkForUpdates(false);
+  }, 4500);
 }
 
 /* ── Open / media ───────────────────────────────────────────── */
@@ -306,9 +397,8 @@ function applyMedia(data: OpenData): void {
   stopPrepareWatch();
   stopVisualsWatch();
   if (media && media.id !== data.media.id) void window.jumpcut.cancelPrepare(media.id);
-  closeSpeedMenu();
-  closeSettings();
-  closeShortcuts();
+  closeAllPanels();
+  showControls();
 
   media = data.media;
   prepare = data.prepare;
@@ -387,6 +477,7 @@ function loadPlayback(next: Playback): void {
   player.load(next.url, next.mime);
   updateBigPlay();
   if (media) refreshVisuals(media.id);
+  scheduleControlsHide(1500);
 }
 
 function watchPrepare(id: string): void {
@@ -496,6 +587,7 @@ function handlePlaybackError(message: string): void {
 }
 
 function showPrepareRunning(state: PrepareState): void {
+  showControls();
   ui.prepareOverlay.hidden = false;
   ui.errorOverlay.hidden = true;
   ui.prepareSpinner.hidden = false;
@@ -524,6 +616,7 @@ function showPrepareRunning(state: PrepareState): void {
 }
 
 function showConsent(): void {
+  showControls();
   const codec = media ? formatCodec(media.videoCodec) : 'this codec';
   ui.prepareOverlay.hidden = false;
   ui.errorOverlay.hidden = true;
@@ -545,6 +638,7 @@ function hidePrepare(): void {
 }
 
 function showError(title: string, detail: string, allowConvert: boolean): void {
+  showControls();
   ui.errorTitle.textContent = title;
   ui.errorDetail.textContent = detail;
   ui.fixConvert.hidden = !allowConvert || !media;
@@ -722,7 +816,7 @@ function buildSpeedMenu(): void {
     });
     menu.append(button);
   }
-  ui.transportRight.append(menu);
+  document.body.append(menu);
   speedMenu = menu;
 }
 
@@ -736,12 +830,128 @@ function updateSpeedMenu(): void {
 
 function toggleSpeedMenu(): void {
   if (!speedMenu) return;
-  speedMenu.hidden = !speedMenu.hidden;
-  if (!speedMenu.hidden) updateSpeedMenu();
+  if (!speedMenu.hidden) {
+    closeSpeedMenu();
+    return;
+  }
+  updateSpeedMenu();
+  speedMenu.hidden = false;
+  const button = ui.speedButton.getBoundingClientRect();
+  const menu = speedMenu.getBoundingClientRect();
+  speedMenu.style.left = `${clamp(button.right - menu.width, 8, window.innerWidth - menu.width - 8)}px`;
+  speedMenu.style.top = `${clamp(button.top - menu.height - 9, 8, window.innerHeight - menu.height - 8)}px`;
+  showControls();
 }
 
 function closeSpeedMenu(): void {
-  if (speedMenu) speedMenu.hidden = true;
+  if (!speedMenu || speedMenu.hidden) return;
+  speedMenu.hidden = true;
+  scheduleControlsHide(900);
+}
+
+function isAnyOverlayOpen(): boolean {
+  return (
+    isModalOpen() ||
+    trimPanel.isOpen ||
+    Boolean(speedMenu && !speedMenu.hidden) ||
+    !ui.skipMenu.hidden
+  );
+}
+
+function autoHideAllowed(): boolean {
+  return (
+    settings.get().autoHideControls &&
+    Boolean(media) &&
+    Boolean(playback) &&
+    !isAnyOverlayOpen() &&
+    ui.prepareOverlay.hidden &&
+    ui.errorOverlay.hidden &&
+    !document.getElementById('timeline')?.classList.contains('is-dragging')
+  );
+}
+
+function pointerInsideControls(): boolean {
+  if (controlsHidden) return false;
+  const rect = ui.deck.getBoundingClientRect();
+  if (rect.height <= 0) return false;
+  return (
+    pointerX >= rect.left &&
+    pointerX <= rect.right &&
+    pointerY >= rect.top &&
+    pointerY <= rect.bottom
+  );
+}
+
+function pointerNearRevealZone(): boolean {
+  const rect = ui.workspace.getBoundingClientRect();
+  return pointerY >= rect.bottom - 44 && pointerX >= rect.left && pointerX <= rect.right;
+}
+
+function setControlsHidden(hidden: boolean): void {
+  if (controlsHidden === hidden) return;
+  controlsHidden = hidden;
+  ui.workspace.classList.toggle('is-controls-hidden', hidden);
+  ui.deck.toggleAttribute('inert', hidden);
+  if (hidden) {
+    ui.deck.setAttribute('aria-hidden', 'true');
+    closeSpeedMenu();
+  } else {
+    ui.deck.removeAttribute('aria-hidden');
+  }
+}
+
+function showControls(): void {
+  window.clearTimeout(autoHideTimer);
+  autoHideTimer = 0;
+  setControlsHidden(false);
+}
+
+function scheduleControlsHide(delay = 950): void {
+  window.clearTimeout(autoHideTimer);
+  autoHideTimer = 0;
+  if (!autoHideAllowed()) return;
+  autoHideTimer = window.setTimeout(() => {
+    if (!autoHideAllowed()) return;
+    if (pointerInsideControls() || pointerNearRevealZone()) return;
+    setControlsHidden(true);
+  }, delay);
+}
+
+function bumpControls(): void {
+  if (!settings.get().autoHideControls) return;
+  showControls();
+  scheduleControlsHide(1900);
+}
+
+function handleAutoHidePointer(event: PointerEvent): void {
+  pointerX = event.clientX;
+  pointerY = event.clientY;
+  if (!settings.get().autoHideControls || !media) return;
+  if (!autoHideAllowed()) {
+    showControls();
+    return;
+  }
+  if (!controlsHidden) {
+    if (pointerInsideControls()) {
+      window.clearTimeout(autoHideTimer);
+      autoHideTimer = 0;
+      return;
+    }
+    scheduleControlsHide(950);
+    return;
+  }
+  if (pointerNearRevealZone()) {
+    showControls();
+    scheduleControlsHide(1600);
+  }
+}
+
+function toggleAutoHide(): void {
+  const next = !settings.get().autoHideControls;
+  settings.update({ autoHideControls: next });
+  showControls();
+  if (next && media) scheduleControlsHide(1200);
+  toast(next ? 'Controls will auto-hide.' : 'Controls will stay visible.', 'info', 2000);
 }
 
 function applyVolume(): void {
@@ -813,6 +1023,22 @@ function applySettingsToUi(next: Settings): void {
     rangeOut != null && rangeIn != null ? rangeIn : null,
     rangeOut != null && rangeIn != null ? rangeOut : null,
   );
+  ui.autoHideButton.setAttribute('aria-pressed', String(next.autoHideControls));
+  ui.autoHideButton.title = `Auto-hide controls: ${next.autoHideControls ? 'on' : 'off'}`;
+  ui.autoHideButton.setAttribute(
+    'aria-label',
+    `Auto-hide controls ${next.autoHideControls ? 'on' : 'off'}`,
+  );
+  if (next.autoHideControls !== lastAutoHideSetting) {
+    lastAutoHideSetting = next.autoHideControls;
+    if (!next.autoHideControls) {
+      window.clearTimeout(autoHideTimer);
+      autoHideTimer = 0;
+      showControls();
+    } else if (media) {
+      scheduleControlsHide(1300);
+    }
+  }
   applyVolume();
   syncSettingForm(next);
 }
@@ -822,12 +1048,15 @@ function syncSettingForm(next: Settings): void {
   if (document.activeElement !== ui.settingForward) ui.settingForward.value = String(next.skipForward);
   ui.settingLoop.checked = next.loopSelection;
   ui.settingRememberSpeed.checked = next.rememberSpeed;
+  ui.settingAutoHide.checked = next.autoHideControls;
+  ui.settingAutoUpdates.checked = next.autoCheckUpdates;
   updatePresetStates(next);
 }
 
 function updatePresetStates(next: Settings): void {
-  for (const presets of document.querySelectorAll<HTMLElement>('.presets')) {
+  for (const presets of document.querySelectorAll<HTMLElement>('.presets[data-setting]')) {
     const key = presets.dataset.setting;
+    if (key !== 'back' && key !== 'forward') continue;
     const active = key === 'back' ? next.skipBack : next.skipForward;
     for (const button of presets.querySelectorAll<HTMLButtonElement>('button')) {
       button.classList.toggle('is-active', Number(button.dataset.value) === active);
@@ -836,6 +1065,7 @@ function updatePresetStates(next: Settings): void {
 }
 
 function openSettings(): void {
+  showControls();
   closeAllPanels();
   syncSettingForm(settings.get());
   ui.settingsScrim.hidden = false;
@@ -846,9 +1076,11 @@ function closeSettings(): void {
   if (ui.settingsScrim.contains(document.activeElement)) {
     (document.activeElement as HTMLElement | null)?.blur();
   }
+  scheduleControlsHide(900);
 }
 
 function openShortcuts(): void {
+  showControls();
   closeAllPanels();
   ui.shortcutsScrim.hidden = false;
 }
@@ -858,13 +1090,72 @@ function closeShortcuts(): void {
   if (ui.shortcutsScrim.contains(document.activeElement)) {
     (document.activeElement as HTMLElement | null)?.blur();
   }
+  scheduleControlsHide(900);
+}
+
+function renderAboutContent(): void {
+  ui.aboutVersion.textContent = `v${appVersion}`;
+  ui.aboutUpdateVersion.textContent = `You’re on v${appVersion}`;
+  ui.aboutReleaseVersion.textContent = LATEST_RELEASE.version;
+  ui.aboutReleaseNotes.replaceChildren(
+    ...LATEST_RELEASE.items.map((item) => {
+      const li = document.createElement('li');
+      li.textContent = item;
+      return li;
+    }),
+  );
+  updateAboutInfo();
+}
+
+function updateAboutStatus(): void {
+  if (!updateInfo) {
+    ui.aboutUpdateStatus.textContent = 'Checked automatically';
+    return;
+  }
+  if (!updateInfo.available) {
+    ui.aboutUpdateStatus.textContent = 'Up to date';
+  } else if (updateInfo.skipped) {
+    ui.aboutUpdateStatus.textContent = `v${updateInfo.version} skipped`;
+  } else if (updateInfo.remindAfter > Date.now()) {
+    ui.aboutUpdateStatus.textContent = 'Reminder set';
+  } else {
+    ui.aboutUpdateStatus.textContent = `v${updateInfo.version} available`;
+  }
+}
+
+function openAbout(): void {
+  showControls();
+  closeAllPanels();
+  ui.aboutUpdateProgress.hidden = true;
+  ui.aboutUpdateProgressFill.style.width = '0%';
+  ui.reinstall.disabled = false;
+  ui.checkUpdates.disabled = false;
+  renderAboutContent();
+  ui.aboutScrim.hidden = false;
+}
+
+function closeAbout(): void {
+  ui.aboutScrim.hidden = true;
+  if (ui.aboutScrim.contains(document.activeElement)) {
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+  scheduleControlsHide(900);
+}
+
+async function openExternalUrl(url: string): Promise<void> {
+  const result = await window.jumpcut.openExternal(url);
+  if (!result.ok) toast(result.error, 'error');
 }
 
 function closeAllPanels(): void {
   trimPanel.close();
   closeSpeedMenu();
+  closeSkipMenu();
+  closeJumpEditor();
   closeSettings();
   closeShortcuts();
+  closeAbout();
+  closeUpdatePrompt();
 }
 
 function updateNumberSetting(input: HTMLInputElement, key: 'skipBack' | 'skipForward'): void {
@@ -873,6 +1164,294 @@ function updateNumberSetting(input: HTMLInputElement, key: 'skipBack' | 'skipFor
   const next = Math.round(clamp(parsed, 0.5, 120) * 10) / 10;
   if (key === 'skipBack') settings.update({ skipBack: next });
   else settings.update({ skipForward: next });
+}
+
+/* ── Skip context menu & mini editor ───────────────────────── */
+
+function openSkipMenu(direction: 'back' | 'forward', event: MouseEvent): void {
+  event.preventDefault();
+  showControls();
+  closeSpeedMenu();
+  skipMenuDirection = direction;
+  const isBack = direction === 'back';
+  ui.skipMenuLabel.textContent = isBack ? 'Backward jump' : 'Forward jump';
+  ui.skipMenuEditLabel.textContent = `Change ${isBack ? 'backward' : 'forward'} jump…`;
+  ui.skipMenu.hidden = false;
+  const rect = ui.skipMenu.getBoundingClientRect();
+  ui.skipMenu.style.left = `${clamp(event.clientX, 8, window.innerWidth - rect.width - 8)}px`;
+  ui.skipMenu.style.top = `${clamp(event.clientY, 8, window.innerHeight - rect.height - 8)}px`;
+  ui.skipMenu.querySelector<HTMLButtonElement>('button')?.focus();
+}
+
+function closeSkipMenu(): void {
+  if (ui.skipMenu.hidden) return;
+  ui.skipMenu.hidden = true;
+  if (ui.skipMenu.contains(document.activeElement)) {
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+}
+
+function handleSkipMenuAction(action: string | undefined): void {
+  const direction = skipMenuDirection;
+  closeSkipMenu();
+  if (action === 'edit') {
+    openJumpEditor(direction);
+  } else if (action === 'settings') {
+    openSettings();
+  }
+}
+
+function updateJumpPresetState(): void {
+  const value = Number(ui.jumpValue.value);
+  for (const button of ui.jumpPresets.querySelectorAll<HTMLButtonElement>('button')) {
+    button.classList.toggle('is-active', Number(button.dataset.value) === value);
+  }
+}
+
+function openJumpEditor(direction: 'back' | 'forward'): void {
+  showControls();
+  closeAllPanels();
+  jumpDirection = direction;
+  const isBack = direction === 'back';
+  const value = isBack ? settings.get().skipBack : settings.get().skipForward;
+  ui.jumpTitle.textContent = isBack ? 'Backward jump' : 'Forward jump';
+  ui.jumpDesc.textContent = isBack
+    ? 'How far the ← key jumps back.'
+    : 'How far the → key jumps forward.';
+  ui.jumpValue.value = String(value);
+  updateJumpPresetState();
+  ui.jumpScrim.hidden = false;
+  ui.jumpValue.focus();
+  ui.jumpValue.select();
+}
+
+function closeJumpEditor(): void {
+  ui.jumpScrim.hidden = true;
+  if (ui.jumpScrim.contains(document.activeElement)) {
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+  scheduleControlsHide(900);
+}
+
+function saveJumpEditor(): void {
+  const value = clamp(Math.round((Number(ui.jumpValue.value) || 5) * 10) / 10, 0.5, 120);
+  if (jumpDirection === 'back') settings.update({ skipBack: value });
+  else settings.update({ skipForward: value });
+  closeJumpEditor();
+  toast(`${jumpDirection === 'back' ? 'Backward' : 'Forward'} jump set to ${skipLabel(value)}.`, 'success', 2200);
+}
+
+/* ── Updates / about ────────────────────────────────────────── */
+
+function plainReleaseNotes(notes: string): string {
+  return notes
+    .replace(/\r/g, '')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/^[-*]\s+/gm, '• ')
+    .trim();
+}
+
+function updateAboutInfo(): void {
+  updateAboutStatus();
+  if (updateInfo?.available) {
+    ui.aboutUpdateVersion.textContent = `Jumpcut v${updateInfo.version} is available.`;
+  } else if (updateInfo) {
+    ui.aboutUpdateVersion.textContent = `You’re on v${appVersion} — that’s the latest.`;
+  } else {
+    ui.aboutUpdateVersion.textContent = `You’re on v${appVersion}`;
+  }
+}
+
+async function checkForUpdates(manual: boolean): Promise<void> {
+  if (typeof window.jumpcut === 'undefined' || updateDownloading) return;
+  if (manual) {
+    ui.aboutUpdateStatus.textContent = 'Checking GitHub…';
+    ui.checkUpdates.disabled = true;
+  }
+  const result = await window.jumpcut.checkUpdate();
+  if (manual) ui.checkUpdates.disabled = false;
+
+  if (!result.ok) {
+    if (manual) {
+      ui.aboutUpdateStatus.textContent = 'Check failed';
+      toast(result.error, 'error', 4500);
+    }
+    return;
+  }
+
+  updateInfo = result.release;
+  updateAboutInfo();
+
+  if (!updateInfo.available) {
+    if (manual) toast('Jumpcut is up to date.', 'success', 2500);
+    return;
+  }
+
+  if (manual) {
+    showUpdatePrompt(updateInfo);
+    return;
+  }
+
+  if (updateInfo.skipped) return;
+  if (updateInfo.remindAfter > Date.now()) return;
+  if (updatePromptShown || isAnyOverlayOpen()) return;
+  showUpdatePrompt(updateInfo);
+}
+
+function showUpdatePrompt(release: UpdateRelease): void {
+  updatePromptShown = true;
+  updateDownloading = false;
+  showControls();
+  closeAllPanels();
+  ui.updateKicker.textContent = 'Update available';
+  ui.updateTitle.textContent = `Jumpcut ${release.version}`;
+  ui.updateSub.textContent = `You’re on v${appVersion}. A newer version is ready to install.`;
+  ui.updateNotes.textContent =
+    plainReleaseNotes(release.notes) || 'Open the release page for the full notes.';
+  ui.updateProgressWrap.hidden = true;
+  ui.updateProgress.style.width = '0%';
+  ui.updateProgressPercent.textContent = '0%';
+  ui.updateProgressText.textContent = 'Downloading…';
+  ui.updateError.hidden = true;
+  ui.updateActions.hidden = false;
+  ui.updateSkip.hidden = false;
+  ui.updateDone.hidden = true;
+  ui.updateClose.disabled = false;
+  ui.updateScrim.hidden = false;
+  updateAboutStatus();
+  ui.updateNow.focus();
+}
+
+function closeUpdatePrompt(force = false): void {
+  if (updateDownloading && !force) return;
+  ui.updateScrim.hidden = true;
+  ui.updateError.hidden = true;
+  ui.updateDone.hidden = true;
+  if (ui.updateScrim.contains(document.activeElement)) {
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+  scheduleControlsHide(900);
+}
+
+async function remindAboutUpdate(): Promise<void> {
+  if (!updateInfo) return;
+  const result = await window.jumpcut.remindUpdate(updateInfo.version);
+  if (!result.ok) {
+    toast(result.error, 'error');
+    return;
+  }
+  updateInfo.remindAfter = result.remindAfter;
+  updateAboutStatus();
+  closeUpdatePrompt(true);
+  toast('We’ll remind you about this update tomorrow.', 'info', 2800);
+}
+
+async function skipThisUpdate(): Promise<void> {
+  if (!updateInfo) return;
+  const result = await window.jumpcut.skipUpdate(updateInfo.version);
+  if (!result.ok) {
+    toast(result.error, 'error');
+    return;
+  }
+  updateInfo.skipped = true;
+  updateAboutStatus();
+  closeUpdatePrompt(true);
+  toast(`v${updateInfo.version} skipped.`, 'info', 2800);
+}
+
+function handleUpdateProgress(progress: UpdateProgress): void {
+  const percent = clamp(progress.percent, 0, 100);
+  const percentText = `${Math.floor(percent)}%`;
+  const downloaded = progress.total > 0
+    ? `${formatBytes(progress.received)} of ${formatBytes(progress.total)}`
+    : formatBytes(progress.received);
+
+  if (!ui.updateProgressWrap.hidden) {
+    ui.updateProgress.style.width = `${percent}%`;
+    ui.updateProgressPercent.textContent = percentText;
+    if (progress.phase === 'install') ui.updateProgressText.textContent = 'Starting installer…';
+    else if (progress.phase === 'ready') ui.updateProgressText.textContent = 'Download complete';
+    else {
+      ui.updateProgressText.textContent = `Downloading… ${downloaded}`;
+      ui.updateError.hidden = true;
+    }
+  }
+
+  if (!ui.aboutUpdateProgress.hidden) {
+    ui.aboutUpdateProgressFill.style.width = `${percent}%`;
+    ui.aboutUpdateProgressText.textContent =
+      progress.phase === 'install'
+        ? 'Starting installer…'
+        : progress.phase === 'ready'
+          ? 'Download complete'
+          : `Downloading… ${percentText}`;
+  }
+}
+
+async function installUpdateNow(): Promise<void> {
+  if (!updateInfo || updateDownloading) return;
+  updateDownloading = true;
+  ui.updateError.hidden = true;
+  ui.updateActions.hidden = true;
+  ui.updateSkip.hidden = true;
+  ui.updateDone.hidden = true;
+  ui.updateClose.disabled = true;
+  ui.updateProgressWrap.hidden = false;
+  ui.updateProgress.style.width = '0%';
+  ui.updateProgressPercent.textContent = '0%';
+  ui.updateProgressText.textContent = 'Downloading…';
+  showControls();
+
+  const download = await window.jumpcut.downloadUpdate();
+  if (!download.ok) {
+    updateDownloading = false;
+    ui.updateError.hidden = false;
+    ui.updateError.textContent = download.error;
+    ui.updateActions.hidden = false;
+    ui.updateSkip.hidden = false;
+    ui.updateClose.disabled = false;
+    ui.updateDone.hidden = false;
+    ui.updateProgressWrap.hidden = true;
+    return;
+  }
+
+  ui.updateProgress.style.width = '100%';
+  ui.updateProgressPercent.textContent = '100%';
+  ui.updateProgressText.textContent = 'Starting installer…';
+  updateDownloading = false;
+  const install = await window.jumpcut.installUpdate();
+  if (!install.ok) {
+    ui.updateError.hidden = false;
+    ui.updateError.textContent = install.error;
+    ui.updateActions.hidden = false;
+    ui.updateSkip.hidden = false;
+    ui.updateClose.disabled = false;
+    ui.updateDone.hidden = false;
+  }
+}
+
+async function reinstallApp(): Promise<void> {
+  const confirmed = window.confirm(
+    'Reinstall Jumpcut?\n\nThis downloads the latest installer (about 158 MB), closes Jumpcut, and runs setup again. Your settings, cache, and exported files are kept.',
+  );
+  if (!confirmed) return;
+
+  ui.reinstall.disabled = true;
+  ui.aboutUpdateProgress.hidden = false;
+  ui.aboutUpdateProgressFill.style.width = '0%';
+  ui.aboutUpdateProgressText.textContent = 'Preparing…';
+  ui.aboutUpdateStatus.textContent = 'Reinstalling…';
+
+  const result = await window.jumpcut.reinstall();
+  if (!result.ok) {
+    ui.reinstall.disabled = false;
+    ui.aboutUpdateProgress.hidden = true;
+    ui.aboutUpdateStatus.textContent = 'Reinstall failed';
+    toast(result.error, 'error', 5000);
+    return;
+  }
+  ui.aboutUpdateProgressText.textContent = 'Starting installer…';
 }
 
 /* ── Recents / home ─────────────────────────────────────────── */
@@ -955,6 +1534,8 @@ async function goHome(): Promise<void> {
   stopPrepareWatch();
   stopVisualsWatch();
   if (media) void window.jumpcut.cancelPrepare(media.id);
+  showControls();
+  closeSkipMenu();
   trimPanel.close();
   trimPanel.resetForMedia(null);
   player.clear();
@@ -1023,7 +1604,13 @@ function isEditable(target: EventTarget | null): boolean {
 }
 
 function isModalOpen(): boolean {
-  return !ui.settingsScrim.hidden || !ui.shortcutsScrim.hidden;
+  return (
+    !ui.settingsScrim.hidden ||
+    !ui.shortcutsScrim.hidden ||
+    !ui.jumpScrim.hidden ||
+    !ui.aboutScrim.hidden ||
+    !ui.updateScrim.hidden
+  );
 }
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -1036,6 +1623,26 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 
   if (key === 'Escape') {
+    if (!ui.updateScrim.hidden) {
+      closeUpdatePrompt();
+      event.preventDefault();
+      return;
+    }
+    if (!ui.aboutScrim.hidden) {
+      closeAbout();
+      event.preventDefault();
+      return;
+    }
+    if (!ui.jumpScrim.hidden) {
+      closeJumpEditor();
+      event.preventDefault();
+      return;
+    }
+    if (!ui.skipMenu.hidden) {
+      closeSkipMenu();
+      event.preventDefault();
+      return;
+    }
     if (trimPanel.isOpen) {
       trimPanel.close();
       event.preventDefault();
@@ -1078,6 +1685,8 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 
   if (!media) return;
+
+  bumpControls();
 
   switch (key) {
     case ' ':
@@ -1224,11 +1833,51 @@ function bindUi(): void {
   });
   ui.settingsButton.addEventListener('click', () => openSettings());
   ui.shortcutsHome.addEventListener('click', () => openShortcuts());
+  ui.aboutHome.addEventListener('click', () => openAbout());
+  ui.aboutFromSettings.addEventListener('click', () => {
+    closeSettings();
+    openAbout();
+  });
 
   ui.playButton.addEventListener('click', () => togglePlay());
   ui.bigPlay.addEventListener('click', () => togglePlay());
   ui.skipBack.addEventListener('click', () => jump(-settings.get().skipBack));
   ui.skipForward.addEventListener('click', () => jump(settings.get().skipForward));
+  ui.skipBack.addEventListener('contextmenu', (event) => openSkipMenu('back', event));
+  ui.skipForward.addEventListener('contextmenu', (event) => openSkipMenu('forward', event));
+  ui.skipMenu.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>('[data-skip-action]');
+    handleSkipMenuAction(button?.dataset.skipAction);
+  });
+  ui.jumpSave.addEventListener('click', () => saveJumpEditor());
+  ui.jumpCancel.addEventListener('click', () => closeJumpEditor());
+  ui.jumpClose.addEventListener('click', () => closeJumpEditor());
+  ui.jumpScrim.addEventListener('pointerdown', (event) => {
+    if (event.target === ui.jumpScrim) closeJumpEditor();
+  });
+  ui.jumpValue.addEventListener('input', () => updateJumpPresetState());
+  ui.jumpValue.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      saveJumpEditor();
+    }
+  });
+  ui.jumpPresets.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-value]');
+    if (!button) return;
+    ui.jumpValue.value = button.dataset.value ?? ui.jumpValue.value;
+    updateJumpPresetState();
+  });
+  for (const step of ui.jumpScrim.querySelectorAll<HTMLButtonElement>('button[data-jump-step]')) {
+    step.addEventListener('click', () => {
+      const value = Number(ui.jumpValue.value) || 5;
+      ui.jumpValue.value = String(
+        clamp(Math.round((value + Number(step.dataset.jumpStep)) * 10) / 10, 0.5, 120),
+      );
+      updateJumpPresetState();
+    });
+  }
+  ui.autoHideButton.addEventListener('click', () => toggleAutoHide());
   ui.setIn.addEventListener('click', () => setInAt(player.currentTime));
   ui.setOut.addEventListener('click', () => setOutAt(player.currentTime));
   ui.loopButton.addEventListener('click', () => toggleLoop());
@@ -1294,6 +1943,18 @@ function bindUi(): void {
       ...(ui.settingRememberSpeed.checked ? { speed: currentSpeed } : {}),
     });
   });
+  ui.settingAutoHide.addEventListener('change', () => {
+    settings.update({ autoHideControls: ui.settingAutoHide.checked });
+    if (!ui.settingAutoHide.checked) showControls();
+    else if (media) scheduleControlsHide(1200);
+  });
+  ui.settingAutoUpdates.addEventListener('change', () => {
+    settings.update({ autoCheckUpdates: ui.settingAutoUpdates.checked });
+    if (ui.settingAutoUpdates.checked) {
+      autoCheckStarted = true;
+      void checkForUpdates(false);
+    }
+  });
   ui.shortcutsFromSettings.addEventListener('click', () => {
     closeSettings();
     openShortcuts();
@@ -1304,7 +1965,46 @@ function bindUi(): void {
     if (event.target === ui.shortcutsScrim) closeShortcuts();
   });
 
-  for (const presets of document.querySelectorAll<HTMLElement>('.presets')) {
+  ui.aboutClose.addEventListener('click', () => closeAbout());
+  ui.aboutDone.addEventListener('click', () => closeAbout());
+  ui.aboutScrim.addEventListener('pointerdown', (event) => {
+    if (event.target === ui.aboutScrim) closeAbout();
+  });
+  ui.checkUpdates.addEventListener('click', () => void checkForUpdates(true));
+  ui.reinstall.addEventListener('click', () => void reinstallApp());
+  ui.portfolio.addEventListener('click', () => void openExternalUrl(PORTFOLIO_URL));
+  ui.github.addEventListener('click', () => void openExternalUrl(GITHUB_URL));
+  ui.license.addEventListener('click', () => void openExternalUrl(`${GITHUB_URL}/blob/main/LICENSE`));
+  ui.fullChangelog.addEventListener('click', () => void openExternalUrl(`${GITHUB_URL}/blob/main/CHANGELOG.md`));
+
+  ui.updateClose.addEventListener('click', () => closeUpdatePrompt());
+  ui.updateDone.addEventListener('click', () => closeUpdatePrompt(true));
+  ui.updateScrim.addEventListener('pointerdown', (event) => {
+    if (event.target === ui.updateScrim) closeUpdatePrompt();
+  });
+  ui.updateNow.addEventListener('click', () => void installUpdateNow());
+  ui.updateRemind.addEventListener('click', () => void remindAboutUpdate());
+  ui.updateSkip.addEventListener('click', () => void skipThisUpdate());
+
+  document.addEventListener('pointermove', handleAutoHidePointer, { passive: true });
+  window.addEventListener('pointerleave', () => {
+    pointerX = -1;
+    pointerY = -1;
+    scheduleControlsHide(500);
+  });
+  ui.deckReveal.addEventListener('pointerenter', () => {
+    if (!controlsHidden) return;
+    showControls();
+    scheduleControlsHide(1600);
+  });
+  ui.deck.addEventListener('focusin', () => showControls());
+  window.addEventListener('resize', () => {
+    closeSpeedMenu();
+    closeSkipMenu();
+    scheduleControlsHide(700);
+  });
+
+  for (const presets of document.querySelectorAll<HTMLElement>('.presets[data-setting]')) {
     presets.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-value]');
       if (!button) return;
@@ -1338,11 +2038,15 @@ function bindUi(): void {
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('fullscreenchange', () => {
     document.body.classList.toggle('is-fullscreen', Boolean(document.fullscreenElement));
+    showControls();
+    scheduleControlsHide(1400);
   });
   document.addEventListener('pointerdown', (event) => {
-    if (!speedMenu || speedMenu.hidden) return;
     const target = event.target as Node;
-    if (!speedMenu.contains(target) && !ui.speedButton.contains(target)) closeSpeedMenu();
+    if (speedMenu && !speedMenu.hidden && !speedMenu.contains(target) && !ui.speedButton.contains(target)) {
+      closeSpeedMenu();
+    }
+    if (!ui.skipMenu.hidden && !ui.skipMenu.contains(target)) closeSkipMenu();
   });
 
   bindDropZone();

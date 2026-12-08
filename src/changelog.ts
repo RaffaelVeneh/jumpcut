@@ -1,0 +1,37 @@
+export interface ReleaseEntry {
+  version: string;
+  date: string;
+  title: string;
+  items: string[];
+}
+
+export const RELEASES: ReleaseEntry[] = [
+  {
+    version: '0.1.1',
+    date: '2026-12-08',
+    title: 'Auto-hide, quick jump editing, and updates',
+    items: [
+      'Auto-hide controls: the player deck now hides when your pointer leaves it. On by default; toggle it from the deck or Settings.',
+      'New branding: the original Jumpcut app icon is now used for the brand mark and the big play button.',
+      'Right-click the back or forward button for a quick menu: change that jump distance, or open Settings.',
+      'New About window with What’s New, creator links, and app notes.',
+      'Built-in update checker: checks GitHub, then lets you update now, remind you later, or skip a version.',
+      'Repair / reinstall action downloads the latest installer and reinstalls the app without touching settings.',
+      'Installer keeps desktop and Start menu shortcuts and upgrades the existing installation in place.',
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-12-07',
+    title: 'First public build',
+    items: [
+      'Fast player with direct MP4 playback and cached MKV remuxing.',
+      'Fast copy and frame-accurate precise trims.',
+      'Configurable arrow-key jumps, looping, speed, fullscreen, and frame stepping.',
+      'One-time H.264 conversion for unsupported codecs.',
+      'Self-contained Windows installer with bundled FFmpeg and FFprobe.',
+    ],
+  },
+];
+
+export const LATEST_RELEASE = RELEASES[0];

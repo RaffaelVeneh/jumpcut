@@ -11,6 +11,8 @@ const DEFAULTS: Settings = {
   loopSelection: false,
   rememberSpeed: false,
   speed: 1,
+  autoHideControls: true,
+  autoCheckUpdates: true,
 };
 
 function normalizeNumber(value: unknown, fallback: number, min: number, max: number): number {
@@ -28,6 +30,8 @@ function normalize(input: Partial<Settings> | null | undefined): Settings {
     loopSelection: Boolean(input?.loopSelection ?? DEFAULTS.loopSelection),
     rememberSpeed: Boolean(input?.rememberSpeed ?? DEFAULTS.rememberSpeed),
     speed: normalizeNumber(input?.speed, DEFAULTS.speed, 0.25, 4),
+    autoHideControls: Boolean(input?.autoHideControls ?? DEFAULTS.autoHideControls),
+    autoCheckUpdates: Boolean(input?.autoCheckUpdates ?? DEFAULTS.autoCheckUpdates),
   };
 }
 

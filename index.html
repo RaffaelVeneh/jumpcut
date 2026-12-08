@@ -8,6 +8,7 @@
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; media-src 'self' blob: http://127.0.0.1:*; connect-src 'self' http://127.0.0.1:* ws://localhost:5173 ws://127.0.0.1:5173; font-src 'self' data:; object-src 'none'; base-uri 'none'"
     />
     <title>Jumpcut</title>
+    <link rel="icon" type="image/png" href="./icon.png" />
   </head>
   <body>
     <div class="app" id="app" data-screen="home">
@@ -15,10 +16,7 @@
         <div class="titlebar-left">
           <button class="brand" id="btn-home" title="Back to home" aria-label="Jumpcut home">
             <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none">
-                <path d="M8.2 6.4v11.2L18 12 8.2 6.4Z" fill="currentColor" />
-                <path d="m13.6 4.6 2.9 14.8" stroke="#08090b" stroke-width="2.1" stroke-linecap="round" />
-              </svg>
+              <img src="./icon.png" alt="" />
             </span>
             <span class="brand-word">JUMPCUT</span>
           </button>
@@ -80,7 +78,7 @@
                 <div class="art-screen">
                   <div class="art-grid"></div>
                   <div class="art-play">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M9 6.5v11L18 12 9 6.5Z" fill="currentColor" /></svg>
+                    <img src="./icon.png" alt="" />
                   </div>
                   <span class="art-chip">H.264 · 1080p</span>
                   <span class="art-corner">01</span>
@@ -126,6 +124,7 @@
             </div>
             <div class="footer-links">
               <button class="text-btn" id="btn-shortcuts-home">All shortcuts</button>
+              <button class="text-btn" id="btn-about-home">About</button>
               <span class="version" id="version-label"></span>
             </div>
           </footer>
@@ -179,7 +178,7 @@
               </div>
 
               <button class="big-play" id="big-play" aria-label="Play video">
-                <svg viewBox="0 0 24 24" fill="none"><path d="M9 6.2v11.6L18.4 12 9 6.2Z" fill="currentColor" /></svg>
+                <img src="./icon.png" alt="" />
               </button>
 
               <div class="stage-pill" id="stage-pill" hidden></div>
@@ -258,6 +257,9 @@
                   <input class="volume" id="volume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume" />
                 </div>
                 <button class="speed-btn" id="btn-speed" title="Playback speed">1.0×</button>
+                <button class="icon-btn auto-hide-btn" id="btn-auto-hide" title="Auto-hide controls: on" aria-label="Auto-hide controls" aria-pressed="true">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.2" /><path d="m8 10.5 4 4 4-4" /></svg>
+                </button>
                 <button class="icon-btn" id="btn-fullscreen" title="Fullscreen (F)" aria-label="Fullscreen">
                   <svg class="fs-enter" viewBox="0 0 24 24"><path d="M9 4H4v5" /><path d="M15 4h5v5" /><path d="M9 20H4v-5" /><path d="M15 20h5v-5" /></svg>
                   <svg class="fs-exit" viewBox="0 0 24 24"><path d="M4 9h5V4" /><path d="M20 9h-5V4" /><path d="M4 15h5v5" /><path d="M20 15h-5v5" /></svg>
@@ -269,6 +271,7 @@
               </div>
             </div>
           </div>
+          <div class="deck-reveal" id="deck-reveal" aria-hidden="true"><span></span></div>
         </section>
       </main>
 
@@ -441,6 +444,16 @@
                 <input type="checkbox" id="setting-remember-speed" />
                 <span class="switch" aria-hidden="true"></span>
               </label>
+              <label class="toggle-row" for="setting-auto-hide">
+                <span><b>Auto-hide controls</b><small>Hide the control panel when the pointer leaves it. Move to the bottom edge to bring it back.</small></span>
+                <input type="checkbox" id="setting-auto-hide" />
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="toggle-row" for="setting-auto-updates">
+                <span><b>Check for updates automatically</b><small>Ask GitHub once per launch whether a newer release exists.</small></span>
+                <input type="checkbox" id="setting-auto-updates" />
+                <span class="switch" aria-hidden="true"></span>
+              </label>
             </div>
 
           </div>
@@ -448,6 +461,7 @@
             <div class="modal-foot-links">
               <button class="btn btn-ghost" id="btn-reset-settings">Reset defaults</button>
               <button class="text-btn" id="btn-shortcuts-settings">Keyboard shortcuts</button>
+              <button class="text-btn" id="btn-about-settings">About &amp; what's new</button>
             </div>
             <button class="btn btn-primary" id="btn-save-settings">Done</button>
           </footer>
@@ -493,6 +507,159 @@
           <footer class="modal-foot">
             <span class="modal-hint">Jump amounts are configurable in Settings.</span>
             <button class="btn btn-primary" id="btn-done-shortcuts">Got it</button>
+          </footer>
+        </section>
+      </div>
+
+      <div class="skip-menu" id="skip-menu" hidden role="menu" aria-label="Jump options">
+        <p class="skip-menu-label" id="skip-menu-label">Forward jump</p>
+        <button type="button" class="skip-menu-item" data-skip-action="edit" role="menuitem">
+          <svg viewBox="0 0 24 24"><path d="M4 12h16" /><path d="m14 6 6 6-6 6" /></svg>
+          <span id="skip-menu-edit-label">Change forward jump…</span>
+        </button>
+        <button type="button" class="skip-menu-item" data-skip-action="settings" role="menuitem">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1" /><path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.6 1.6 0 0 0 15 19.4a1.6 1.6 0 0 0-1 1.47V21a2 2 0 1 1-4 0v-.09A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.6 1.6 0 0 0 4.6 15a1.6 1.6 0 0 0-1.47-1H3a2 2 0 1 1 0-4h.09A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.6 1.6 0 0 0 9 4.6a1.6 1.6 0 0 0 1-1.47V3a2 2 0 1 1 4 0v.09A1.6 1.6 0 0 0 15 4.6a1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.6 1.6 0 0 0 19.4 9c.2.6.78 1 1.47 1H21a2 2 0 1 1 0 4h-.09a1.6 1.6 0 0 0-1.51 1Z" /></svg>
+          <span>Settings…</span>
+        </button>
+      </div>
+
+      <div class="modal-scrim" id="jump-scrim" hidden>
+        <section class="modal jump-modal" role="dialog" aria-modal="true" aria-labelledby="jump-title">
+          <header class="modal-head">
+            <div><p class="eyebrow">Quick jump</p><h2 id="jump-title">Forward jump</h2></div>
+            <button class="icon-btn" id="btn-close-jump" aria-label="Close jump editor">
+              <svg class="ico" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </header>
+          <div class="modal-body">
+            <p class="setting-desc" id="jump-desc">How far the → key jumps.</p>
+            <label class="field-label" for="jump-value">Seconds</label>
+            <div class="stepper jump-stepper">
+              <button type="button" data-jump-step="-0.5" aria-label="Less">−</button>
+              <input id="jump-value" type="number" min="0.5" max="120" step="0.5" />
+              <span>sec</span>
+              <button type="button" data-jump-step="0.5" aria-label="More">+</button>
+            </div>
+            <div class="presets jump-presets" id="jump-presets">
+              <button type="button" data-value="1">1</button>
+              <button type="button" data-value="3">3</button>
+              <button type="button" data-value="5">5</button>
+              <button type="button" data-value="10">10</button>
+              <button type="button" data-value="15">15</button>
+              <button type="button" data-value="30">30</button>
+            </div>
+          </div>
+          <footer class="modal-foot">
+            <span class="modal-hint">Saved instantly on this PC.</span>
+            <div class="modal-foot-actions">
+              <button class="btn btn-ghost" id="btn-cancel-jump">Cancel</button>
+              <button class="btn btn-primary" id="btn-save-jump">Save</button>
+            </div>
+          </footer>
+        </section>
+      </div>
+
+      <div class="modal-scrim" id="about-scrim" hidden>
+        <section class="modal about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title">
+          <header class="modal-head">
+            <div><p class="eyebrow">About</p><h2 id="about-title">Jumpcut</h2></div>
+            <button class="icon-btn" id="btn-close-about" aria-label="Close about">
+              <svg class="ico" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </header>
+          <div class="modal-body">
+            <div class="about-hero">
+              <img class="about-logo" src="./icon.png" alt="" />
+              <div>
+                <b>Jumpcut <span id="about-version">v0.1.1</span></b>
+                <p>A local-first video player and trimmer for the five-second edit.</p>
+              </div>
+            </div>
+            <p class="about-note">
+              Everything runs on this PC. No account, no uploads, no telemetry. The installer bundles
+              Electron, FFmpeg, and FFprobe, so playback and trimming work without extra dependencies.
+            </p>
+
+            <div class="about-block">
+              <div class="about-block-head">
+                <h3>What’s new in <span id="about-release-version">0.1.1</span></h3>
+                <button class="text-btn" id="btn-full-changelog">Full changelog ↗</button>
+              </div>
+              <ul class="release-notes" id="about-release-notes"></ul>
+            </div>
+
+            <div class="about-block">
+              <div class="about-block-head">
+                <h3>Updates</h3>
+                <span class="about-update-status" id="about-update-status">Checked automatically</span>
+              </div>
+              <div class="about-update-row">
+                <div>
+                  <b id="about-update-version">You’re on v0.1.1</b>
+                  <small>Updates download the installer from GitHub Releases.</small>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="btn-check-updates">Check for updates</button>
+              </div>
+              <div class="update-progress about-progress" id="about-update-progress" hidden>
+                <div class="progress-track"><div class="progress-fill" id="about-update-progress-fill"></div></div>
+                <span id="about-update-progress-text">Downloading…</span>
+              </div>
+              <div class="about-maintenance">
+                <button class="text-btn" id="btn-reinstall">Repair / reinstall Jumpcut…</button>
+                <span>Downloads the latest installer and lets you repair the app without losing settings.</span>
+              </div>
+            </div>
+
+            <div class="about-block creator-block">
+              <h3>Created by</h3>
+              <div class="creator-row">
+                <span class="creator-avatar">RV</span>
+                <div>
+                  <b>Raffael Vincent</b>
+                  <small>Fullstack · Mobile · DevOps</small>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="btn-portfolio">Portfolio ↗</button>
+              </div>
+              <div class="about-links">
+                <button class="text-btn" id="btn-github">GitHub repository ↗</button>
+                <button class="text-btn" id="btn-license">GPL-3.0 license ↗</button>
+              </div>
+            </div>
+          </div>
+          <footer class="modal-foot">
+            <span class="modal-hint">Made for people who just need the five seconds.</span>
+            <button class="btn btn-primary" id="btn-done-about">Close</button>
+          </footer>
+        </section>
+      </div>
+
+      <div class="modal-scrim" id="update-scrim" hidden>
+        <section class="modal update-modal" role="dialog" aria-modal="true" aria-labelledby="update-title">
+          <header class="modal-head">
+            <div><p class="eyebrow" id="update-kicker">Update available</p><h2 id="update-title">Jumpcut v0.1.2</h2></div>
+            <button class="icon-btn" id="btn-close-update" aria-label="Close update">
+              <svg class="ico" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </header>
+          <div class="modal-body">
+            <p class="update-sub" id="update-sub">You’re on v0.1.1. A newer version is available.</p>
+            <div class="update-notes" id="update-notes"></div>
+            <div class="update-progress" id="update-progress-wrap" hidden>
+              <div class="progress-track"><div class="progress-fill" id="update-progress"></div></div>
+              <div class="update-progress-meta">
+                <span id="update-progress-text">Downloading…</span>
+                <span id="update-progress-percent">0%</span>
+              </div>
+            </div>
+            <div class="update-error" id="update-error" hidden></div>
+          </div>
+          <footer class="modal-foot update-foot">
+            <button class="text-btn" id="btn-skip-update">Skip this version</button>
+            <div class="update-actions" id="update-actions">
+              <button class="btn btn-ghost" id="btn-remind-update">Remind me later</button>
+              <button class="btn btn-primary" id="btn-update-now">Update now</button>
+            </div>
+            <button class="btn btn-primary" id="btn-update-done" hidden>Close</button>
           </footer>
         </section>
       </div>

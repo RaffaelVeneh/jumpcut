@@ -101,6 +101,29 @@ export interface ApiError {
 
 export type ApiResult<T> = ({ ok: true } & T) | ApiError;
 
+export interface UpdateRelease {
+  version: string;
+  currentVersion: string;
+  available: boolean;
+  name: string;
+  notes: string;
+  publishedAt: string;
+  pageUrl: string;
+  assetUrl: string | null;
+  assetName: string;
+  assetSize: number;
+  assetDigest: string;
+  skipped: boolean;
+  remindAfter: number;
+}
+
+export interface UpdateProgress {
+  phase: 'download' | 'ready' | 'install';
+  percent: number;
+  received: number;
+  total: number;
+}
+
 export interface JumpcutApi {
   platform: string;
   ready(): Promise<ApiResult<ReadyInfo>>;
@@ -132,6 +155,13 @@ export interface JumpcutApi {
   cancelTrim(jobId: string): Promise<ApiResult<{ cancelled: boolean }>>;
   reveal(filePath: string): Promise<ApiResult<Record<string, never>>>;
   openExternal(url: string): Promise<ApiResult<Record<string, never>>>;
+  checkUpdate(): Promise<ApiResult<{ release: UpdateRelease }>>;
+  skipUpdate(version: string): Promise<ApiResult<{ skippedVersion: string }>>;
+  remindUpdate(version: string): Promise<ApiResult<{ remindAfter: number }>>;
+  downloadUpdate(): Promise<ApiResult<{ version: string; size: number }>>;
+  installUpdate(): Promise<ApiResult<{ version: string }>>;
+  reinstall(): Promise<ApiResult<{ version: string }>>;
+  onUpdateProgress(callback: (progress: UpdateProgress) => void): () => void;
   onExternalOpen(callback: (filePath: string) => void): () => void;
 }
 
@@ -143,6 +173,8 @@ export interface Settings {
   loopSelection: boolean;
   rememberSpeed: boolean;
   speed: number;
+  autoHideControls: boolean;
+  autoCheckUpdates: boolean;
 }
 
 export interface JumpcutDebug {

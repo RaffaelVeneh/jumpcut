@@ -89,7 +89,35 @@ try {
       timeout: 30_000,
     })
     .catch(() => {});
+
+  // Auto-hide is on by default: leaving the deck hides it, the bottom handle
+  // brings it back, and the toggle turns the behavior off.
+  await page.mouse.move(720, 400);
+  await page.waitForTimeout(1300);
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(state.controlsHidden === true, 'controls auto-hide when the pointer leaves the deck');
+  await page.mouse.move(720, 860);
+  await page.waitForTimeout(500);
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(state.controlsHidden === false, 'moving to the bottom edge reveals the controls');
+  await page.click('#btn-auto-hide');
+  await page.waitForTimeout(300);
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(state.controlsHidden === false, 'auto-hide toggle leaves the controls visible');
+  await page.waitForTimeout(2200);
+
   await page.screenshot({ path: path.join(shots, '01-workspace.png') });
+
+  await page.click('#btn-skip-fwd', { button: 'right' });
+  await page.waitForTimeout(250);
+  assert(await page.locator('#skip-menu').isVisible(), 'right-click opens the jump menu');
+  await page.screenshot({ path: path.join(shots, '12-jump-menu.png') });
+  await page.click('[data-skip-action="edit"]');
+  await page.waitForSelector('#jump-scrim:not([hidden])');
+  await page.fill('#jump-value', '10');
+  await page.click('#btn-save-jump');
+  await page.waitForTimeout(250);
+  assert((await page.locator('#skip-fwd-label').textContent()) === '10s', 'mini jump editor updates the skip label');
 
   await page.click('#btn-speed');
   await page.waitForTimeout(250);
@@ -185,6 +213,13 @@ try {
   await page.waitForTimeout(300);
   assert(!(await page.locator('#recents-section').isHidden()), 'recent files are listed');
   await page.screenshot({ path: path.join(shots, '06-home.png') });
+
+  await page.click('#btn-about-home');
+  await page.waitForSelector('#about-scrim:not([hidden])');
+  assert((await page.locator('#about-version').textContent()) === 'v0.1.1', 'About shows the app version');
+  assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
+  await page.screenshot({ path: path.join(shots, '13-about.png') });
+  await page.click('#btn-done-about');
 
   // MKV: must be remuxed for playback, then playable.
   await page.evaluate((file) => window.__jumpcut.openPath(file), mkv);

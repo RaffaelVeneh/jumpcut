@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
 >
-> [All releases](../../releases)
+> [All releases](../../releases) · [What’s new in 0.1.1](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -30,9 +30,12 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 - **Trim without a project.** Drag in/out handles or press `I` and `O`, then export. No import, sequence, or render queue.
 - **Fast copy or precise cut.** Fast copy is lossless and near-instant but snaps to keyframes. Precise re-encodes only the selected range and is frame-accurate.
 - **Quick jump that fits you.** The ← and → keys use separate amounts you choose — 5s back and 15s forward, 3s/10s, whatever. Defaults are **5s / 15s**.
+- **Right-click the jump buttons** to edit just that amount, or jump into Settings.
+- **Auto-hide controls.** The player deck gets out of the way when your pointer leaves it, and comes back when you move to the bottom edge. On by default; toggle it in the deck or Settings.
 - **A real player too.** Timeline with thumbnails and waveform, playback speed, volume, frame stepping, fullscreen, selection looping, and recent files.
 - **MKV without pain.** H.264/H.265 MKV is remuxed to MP4; VP9/AV1 is remuxed to WebM. Cached for the next open.
 - **One-time conversion** for codecs the built-in player can’t decode (FFV1, ProRes, etc.). The H.264 copy is cached.
+- **Built-in updates.** Jumpcut checks GitHub Releases, then lets you update now, remind you later, or skip that version. Repair / reinstall is in About.
 - **Local and private.** Files are read from disk and streamed over `127.0.0.1` with a per-launch token. Nothing is uploaded.
 
 ## Screens
@@ -42,6 +45,8 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 | ![Jumpcut home screen](docs/screenshots/home.png) | ![Trim and export drawer](docs/screenshots/trim.png) |
 
 ![Selection on the timeline](docs/screenshots/selection.png)
+
+![About Jumpcut](docs/screenshots/about.png)
 
 ## Trim modes
 
@@ -86,7 +91,19 @@ Exports are saved next to the source file and never overwrite an existing file.
 | `Ctrl` + `O` | Open a video |
 | `?` | Show all shortcuts |
 
-Arrow-key amounts live in **Settings → Quick jump**.
+Arrow-key amounts live in **Settings → Quick jump**, or right-click either skip button.
+
+## Updates & repair
+
+Jumpcut checks the public GitHub Releases feed shortly after launch. When a newer version exists, it asks:
+
+- **Update now** — downloads the installer, closes Jumpcut, and runs setup.
+- **Remind me later** — suppresses the prompt for 24 hours.
+- **Skip this version** — won’t ask about that release again.
+
+Automatic checks can be disabled in **Settings → Playback → Check for updates automatically**. You can always check manually in **About**.
+
+**Repair / reinstall** is also in About. It downloads the latest installer and runs setup again; settings, cache, and source videos are untouched. The installer keeps the existing desktop and Start menu shortcuts and upgrades in place.
 
 ## Requirements
 
@@ -104,6 +121,11 @@ Arrow-key amounts live in **Settings → Quick jump**.
 - HEVC playback depends on the platform decoder; Jumpcut falls back to conversion when it fails.
 - No batch queue, transitions, effects, or multi-track editing. This is a player and trimmer, not an NLE.
 - The installer is unsigned.
+
+## Created by
+
+**Raffael Vincent** — fullstack, mobile, and DevOps.  
+[vincentrafnh.dev](https://vincentrafnh.dev/) · [GitHub](https://github.com/RaffaelVeneh)
 
 ## License
 

@@ -1,6 +1,6 @@
 appId: app.jumpcut.player
 productName: Jumpcut
-copyright: Copyright © 2026 Jumpcut contributors
+copyright: Copyright © 2026 Raffael Vincent
 
 directories:
   output: release
@@ -25,6 +25,8 @@ extraResources:
     to: LICENSE.txt
   - from: THIRD_PARTY_NOTICES.md
     to: THIRD_PARTY_NOTICES.md
+  - from: CHANGELOG.md
+    to: CHANGELOG.md
 
 win:
   icon: build/icon.ico
