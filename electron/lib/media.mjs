@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { probe, runFfmpeg, runProcess, containerArgs, AbortError } from './ffmpeg.mjs';
+import { probe, runFfmpeg, runProcessLines, AbortError } from './ffmpeg.mjs';
+import { containerArgs } from './container.mjs';
 import { mediaId, planPlayback, prepareKey } from './plan.mjs';
 import { ffprobePath, mediaCacheDir, visualsCacheDir } from './paths.mjs';
 import { exists } from './util.mjs';
@@ -49,6 +50,7 @@ function mediaView(entry) {
       needsConsent: entry.forceTranscode ? false : plan.needsConsent,
       copyable: entry.forceTranscode ? false : plan.copyable,
       copyExt: entry.forceTranscode ? 'mp4' : plan.copyExt,
+      copyAudio: entry.forceTranscode ? 'none' : plan.copyAudio,
       targetMime: entry.forceTranscode ? 'video/mp4' : plan.targetMime,
     },
   };
@@ -74,6 +76,8 @@ export class MediaService {
     this.entries = new Map();
     this.visuals = new Map();
     this.controllers = new Map();
+    this.visualControllers = new Map();
+    this.keyframeControllers = new Map();
     this.closed = false;
   }
 
@@ -319,10 +323,19 @@ export class MediaService {
   }
 
   cancelPrepare(id) {
-    const controller = this.controllers.get(id);
-    if (!controller) return false;
-    controller.abort();
-    return true;
+    let cancelled = false;
+    for (const map of [this.controllers, this.visualControllers, this.keyframeControllers]) {
+      const controller = map.get(id);
+      if (controller) {
+        controller.abort();
+        map.delete(id);
+        cancelled = true;
+      }
+    }
+    if (this.visuals.get(id)?.status === 'running') this.visuals.delete(id);
+    const entry = this.entries.get(id);
+    if (entry?.keyframes?.status === 'running') entry.keyframes = null;
+    return cancelled;
   }
 
   async ensureVisuals(entry) {
@@ -341,8 +354,16 @@ export class MediaService {
 
     if (!complete) {
       fs.mkdirSync(dir, { recursive: true });
-      state.promise = this.buildVisuals(entry, dir)
+      const controller = new AbortController();
+      this.visualControllers.set(id, controller);
+
+      state.promise = this.buildVisuals(entry, dir, controller.signal)
         .then(() => {
+          if (this.visualControllers.get(id) === controller) this.visualControllers.delete(id);
+          if (controller.signal.aborted || this.closed || this.visuals.get(id) !== state) {
+            if (this.visuals.get(id) === state) this.visuals.delete(id);
+            return;
+          }
           state.status = 'done';
           try {
             fs.writeFileSync(path.join(dir, VISUALS_MARKER), String(Date.now()));
@@ -350,27 +371,38 @@ export class MediaService {
             /* ignore */
           }
         })
-        .catch(() => {
+        .catch((err) => {
+          if (this.visualControllers.get(id) === controller) this.visualControllers.delete(id);
+          if (
+            err instanceof AbortError ||
+            controller.signal.aborted ||
+            this.closed ||
+            this.visuals.get(id) !== state
+          ) {
+            if (this.visuals.get(id) === state) this.visuals.delete(id);
+            return;
+          }
           state.status = 'error';
         });
     }
     return state;
   }
 
-  async buildVisuals(entry, dir) {
+  async buildVisuals(entry, dir, signal) {
     const { info } = entry;
     const duration = info.duration;
     const jobs = [];
-    const thumbs = [];
     for (let i = 0; i < THUMB_COUNT; i += 1) {
-      const t = Math.max(0, Math.min(duration - 0.05, (duration * (i + 0.5)) / THUMB_COUNT));
+      const time = Math.max(0, Math.min(duration - 0.05, (duration * (i + 0.5)) / THUMB_COUNT));
       const out = path.join(dir, `${i}.jpg`);
-      thumbs.push(out);
-      jobs.push({ t, out, index: i });
+      if (!exists(out)) jobs.push({ t: time, out });
     }
 
     const worker = async (job) => {
+      if (signal?.aborted) return;
+      const temp = `${job.out}.jumpcut-part.jpg`;
       try {
+        fs.rmSync(temp, { force: true });
         await runFfmpeg(
           [
             '-hide_banner', '-nostdin', '-y',
@@ -379,11 +411,18 @@ export class MediaService {
             '-an', '-sn',
             '-vf', 'scale=240:-2',
             '-q:v', '4',
-            job.out,
+            temp,
           ],
-          { duration: 0 },
+          { duration: 0, signal },
         );
-      } catch {
+        fs.renameSync(temp, job.out);
+      } catch (err) {
+        try {
+          fs.rmSync(temp, { force: true });
+        } catch {
+          /* ignore */
+        }
+        if (err instanceof AbortError || signal?.aborted) throw new AbortError();
         /* A missing thumbnail is not fatal. */
       }
     };
@@ -391,7 +430,7 @@ export class MediaService {
     // Four at a time keeps seeking fast without starving the UI.
     let cursor = 0;
     const runners = Array.from({ length: 4 }, async () => {
-      while (cursor < jobs.length) {
+      while (cursor < jobs.length && !signal?.aborted) {
         const job = jobs[cursor];
         cursor += 1;
         await worker(job);
@@ -399,23 +438,36 @@ export class MediaService {
     });
     await Promise.all(runners);
 
+    if (signal?.aborted) throw new AbortError();
+
     if (info.hasAudio) {
       const wavePath = path.join(dir, 'wave.png');
-      try {
-        await runFfmpeg(
-          [
-            '-hide_banner', '-nostdin', '-y',
-            '-i', info.path,
-            '-filter_complex',
-            'aformat=channel_layouts=mono,showwavespic=s=1800x180:colors=0xf26b4b',
-            '-frames:v', '1',
-            '-an',
-            wavePath,
-          ],
-          { duration: 0 },
-        );
-      } catch {
-        /* Waveform is optional. */
+      if (!exists(wavePath)) {
+        const temp = path.join(dir, 'wave.jumpcut-part.png');
+        try {
+          fs.rmSync(temp, { force: true });
+          await runFfmpeg(
+            [
+              '-hide_banner', '-nostdin', '-y',
+              '-i', info.path,
+              '-filter_complex',
+              'aformat=channel_layouts=mono,showwavespic=s=1800x180:colors=0xf26b4b',
+              '-frames:v', '1',
+              '-an',
+              temp,
+            ],
+            { duration: 0, signal },
+          );
+          fs.renameSync(temp, wavePath);
+        } catch (err) {
+          try {
+            fs.rmSync(temp, { force: true });
+          } catch {
+            /* ignore */
+          }
+          if (err instanceof AbortError || signal?.aborted) throw new AbortError();
+          /* Waveform is optional. */
+        }
       }
     }
   }
@@ -447,7 +499,11 @@ export class MediaService {
     const state = { status: 'running', times: [] };
     entry.keyframes = state;
 
-    void runProcess(
+    const controller = new AbortController();
+    this.keyframeControllers.set(entry.id, controller);
+    const times = [];
+
+    void runProcessLines(
       ffprobePath(),
       [
         '-v', 'error',
@@ -457,23 +513,48 @@ export class MediaService {
         '-of', 'csv=p=0',
         entry.info.path,
       ],
-      { timeoutMs: 180_000, maxStdout: 64_000_000 },
-    )
-      .then(({ stdout }) => {
-        const times = [];
-        for (const line of stdout.split(/\r?\n/)) {
+      {
+        signal: controller.signal,
+        timeoutMs: 180_000,
+        onLine: (line) => {
           const comma = line.lastIndexOf(',');
-          if (comma < 0) continue;
+          if (comma < 0) return;
           const flags = line.slice(comma + 1).trim();
-          if (!flags.includes('K')) continue;
+          if (!flags.includes('K')) return;
           const time = Number(line.slice(0, comma));
           if (Number.isFinite(time) && time >= 0) times.push(time);
+        },
+      },
+    )
+      .then(() => {
+        if (this.keyframeControllers.get(entry.id) === controller) {
+          this.keyframeControllers.delete(entry.id);
+        }
+        if (
+          controller.signal.aborted ||
+          this.closed ||
+          entry.keyframes !== state
+        ) {
+          if (entry.keyframes === state) entry.keyframes = null;
+          return;
         }
         times.sort((a, b) => a - b);
         state.times = times.filter((time, index) => index === 0 || time !== times[index - 1]);
         state.status = 'done';
       })
-      .catch(() => {
+      .catch((err) => {
+        if (this.keyframeControllers.get(entry.id) === controller) {
+          this.keyframeControllers.delete(entry.id);
+        }
+        if (
+          err instanceof AbortError ||
+          controller.signal.aborted ||
+          this.closed ||
+          entry.keyframes !== state
+        ) {
+          if (entry.keyframes === state) entry.keyframes = null;
+          return;
+        }
         state.status = 'error';
       });
 
@@ -499,8 +580,11 @@ export class MediaService {
 
   async close() {
     this.closed = true;
-    for (const controller of this.controllers.values()) controller.abort();
-    this.controllers.clear();
+    for (const map of [this.controllers, this.visualControllers, this.keyframeControllers]) {
+      for (const controller of map.values()) controller.abort();
+      map.clear();
+    }
+    this.visuals.clear();
   }
 }
 

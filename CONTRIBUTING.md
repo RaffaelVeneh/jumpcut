@@ -18,10 +18,16 @@ You do not need a system FFmpeg.
 ```powershell
 npm run typecheck
 npm run build
+npm run test:unit
 npm run test:media
 npm run test:smoke
 npm run test:update
 ```
+
+`test:unit` is the fast, Electron-free suite for export planning, audio-track
+selection, container policy, and the no-overwrite commit. It runs real ffmpeg
+exports against generated fixtures and is part of CI. `test:smoke` and
+`test:update` launch Electron and are run locally.
 
 The smoke test launches Electron with Playwright and writes screenshots to
 `screenshots/` (gitignored). It covers direct MP4 playback, configurable jumps,

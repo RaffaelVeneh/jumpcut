@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { AbortError, containerArgs, runFfmpeg } from './ffmpeg.mjs';
-import { uniquePath } from './util.mjs';
+import { AbortError, runFfmpeg } from './ffmpeg.mjs';
+import { buildTrimArgs } from './trim-args.mjs';
+import { commitPartialFile, uniquePath } from './util.mjs';
 
 function cleanError(stderr = '', fallback = 'The export failed') {
   const lines = stderr
@@ -94,33 +95,15 @@ export class TrimService {
     };
     this.jobs.set(id, job);
 
-    const videoCodec = entry.info.videoCodec;
-    const args = [
-      '-hide_banner',
-      '-nostdin',
-      '-y',
-      '-progress', 'pipe:1',
-      '-nostats',
-      '-ss', from.toFixed(3),
-      '-i', entry.info.path,
-      '-t', (to - from).toFixed(3),
-      '-map', '0:v:0',
-      '-map', '0:a:0?',
-    ];
-    if (mode === 'copy') {
-      args.push('-c', 'copy', '-avoid_negative_ts', 'make_zero');
-    } else {
-      args.push(
-        '-c:v', 'libx264',
-        '-preset', 'veryfast',
-        '-crf', '18',
-        '-pix_fmt', 'yuv420p',
-        '-c:a', 'aac',
-        '-b:a', '192k',
-      );
-    }
-    args.push(...containerArgs(target, { videoCodec: mode === 'copy' ? videoCodec : 'h264' }));
-    args.push(partial);
+    const args = buildTrimArgs({
+      inputPath: entry.info.path,
+      outputPath: partial,
+      from,
+      to,
+      mode,
+      target,
+      info: entry.info,
+    });
 
     const controller = new AbortController();
     this.controllers.set(id, controller);
@@ -137,8 +120,7 @@ export class TrimService {
         this.controllers.delete(id);
         const stat = fs.statSync(partial, { throwIfNoEntry: false });
         if (!stat || stat.size < 1024) throw new Error('The exported file is empty');
-        fs.rmSync(finalDestination, { force: true });
-        fs.renameSync(partial, finalDestination);
+        job.outPath = commitPartialFile(partial, finalDestination);
         job.status = 'done';
         job.progress = 100;
         job.size = stat.size;

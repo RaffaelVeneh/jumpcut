@@ -6,6 +6,7 @@ export interface PlanInfo {
   needsConsent: boolean;
   copyable: boolean;
   copyExt: string;
+  copyAudio: 'copy' | 'convert' | 'none';
   targetMime: string;
 }
 

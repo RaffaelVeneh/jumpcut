@@ -11,6 +11,50 @@ const WEBM_VIDEO_CODECS = new Set(['vp8', 'vp9', 'av1']);
 const MP4_AUDIO_COPY = new Set(['aac', 'mp3']);
 const WEBM_AUDIO_COPY = new Set(['opus', 'vorbis']);
 
+// Video codecs that can be stream-copied into an export. Audio is handled
+// separately; a file must not need a full video re-encode just because its
+// audio codec is incompatible with the export container.
+const COPY_VIDEO_CODECS = new Set(['h264', 'hevc', 'vp8', 'vp9', 'av1']);
+
+/** Can this audio codec be stream-copied into the given export container? */
+export function audioCopyAllowed(codec, target) {
+  return (target === 'webm' ? WEBM_AUDIO_COPY : MP4_AUDIO_COPY).has(codec);
+}
+
+/** Reduce ffprobe's stream list to the audio streams, in file order. */
+export function summarizeAudioStreams(streams = []) {
+  return streams
+    .filter((s) => s.codec_type === 'audio')
+    .map((s) => ({
+      codec: String(s.codec_name ?? 'unknown'),
+      channels: Number(s.channels) || 0,
+      language: String(s.tags?.language ?? ''),
+      title: String(s.tags?.title ?? ''),
+    }));
+}
+
+function audioCodecsOf(info) {
+  if (Array.isArray(info.audioStreams)) return info.audioStreams.map((s) => s.codec);
+  return info.audioCodec ? [info.audioCodec] : [];
+}
+
+/** What a fast-copy export of this file looks like. */
+function copyPlan(info) {
+  const video = info.videoCodec;
+  if (!COPY_VIDEO_CODECS.has(video)) {
+    return { copyable: false, copyExt: 'mp4', copyAudio: 'none' };
+  }
+  // Keep the container tied to the video codec. This avoids odd combinations
+  // such as VP9-in-MP4 and gives a predictable WebM/MP4 output.
+  const copyExt = ['h264', 'hevc'].includes(video) ? 'mp4' : 'webm';
+  const audio = audioCodecsOf(info);
+  let copyAudio = 'none';
+  if (audio.length > 0) {
+    copyAudio = audio.every((codec) => audioCopyAllowed(codec, copyExt)) ? 'copy' : 'convert';
+  }
+  return { copyable: true, copyExt, copyAudio };
+}
+
 export function mediaId(info) {
   return sha1(`${info.path}|${info.size}|${info.mtimeMs}`, 16);
 }
@@ -40,8 +84,7 @@ export function planPlayback(info) {
       target: ext,
       targetMime: inWebm ? 'video/webm' : 'video/mp4',
       needsConsent: false,
-      copyable: isCopyTrimFriendly(video, audio),
-      copyExt: copyExtension(video, audio),
+      ...copyPlan(info),
     };
   }
 
@@ -56,8 +99,7 @@ export function planPlayback(info) {
       target,
       targetMime: 'video/mp4',
       needsConsent: false,
-      copyable: isCopyTrimFriendly(video, audio),
-      copyExt: copyExtension(video, audio),
+      ...copyPlan(info),
     };
   }
 
@@ -68,8 +110,7 @@ export function planPlayback(info) {
       target,
       targetMime: 'video/webm',
       needsConsent: false,
-      copyable: isCopyTrimFriendly(video, audio),
-      copyExt: copyExtension(video, audio),
+      ...copyPlan(info),
     };
   }
 
@@ -80,25 +121,8 @@ export function planPlayback(info) {
     needsConsent: true,
     copyable: false,
     copyExt: 'mp4',
+    copyAudio: 'none',
   };
-}
-
-export function isCopyTrimFriendly(videoCodec, audioCodec) {
-  const audio = audioCodec || null;
-  if (['h264', 'hevc'].includes(videoCodec)) {
-    return !audio || ['aac', 'mp3'].includes(audio);
-  }
-  if (['vp8', 'vp9', 'av1'].includes(videoCodec)) {
-    return !audio || ['opus', 'vorbis'].includes(audio);
-  }
-  return false;
-}
-
-function copyExtension(videoCodec, audioCodec) {
-  if (['vp8', 'vp9', 'av1'].includes(videoCodec)) {
-    return ['opus', 'vorbis', null].includes(audioCodec || null) ? 'webm' : 'mp4';
-  }
-  return 'mp4';
 }
 
 export function prepareKey(id, plan, forceTranscode = false) {

@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
 >
-> [All releases](../../releases) · [What’s new in 0.1.2](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.2.0](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -28,7 +28,8 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 
 - **Instant-ish playback.** MP4/H.264 plays directly. MKV is repackaged to MP4 with a stream copy, cached, and ready in a moment.
 - **Trim without a project.** Drag in/out handles or press `I` and `O`, then export. No import, sequence, or render queue.
-- **Fast copy or precise cut.** Fast copy is lossless and near-instant but snaps to keyframes. Precise re-encodes only the selected range and is frame-accurate.
+- **Fast copy or precise cut.** Fast copy keeps the video lossless and near-instant but snaps to keyframes. Precise re-encodes only the selected range and is frame-accurate.
+- **Audio doesn’t force a video re-encode.** Fast copy copies the video, converts only incompatible audio, and keeps every audio track with its language tags.
 - **Quick jump that fits you.** The ← and → keys use separate amounts you choose — 5s back and 15s forward, 3s/10s, whatever. Defaults are **5s / 15s**.
 - **Right-click the jump buttons** to edit just that amount, or jump into Settings.
 - **Auto-hide controls.** While playing, the deck gets out of the way when your pointer leaves it, and comes back when you move to the bottom edge. Pausing brings it back. On by default; toggle it in the deck or Settings.
@@ -53,10 +54,10 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 
 | Mode | How it works | Speed | Accuracy |
 | --- | --- | --- | --- |
-| **Fast copy** | Copies the original H.264/H.265 packets into a new MP4/WebM. No re-encode, no quality loss. | Near-instant | Keyframe-aligned; the clip may start a little early |
-| **Precise** | Re-encodes only the selection to H.264 + AAC. | A few seconds for short clips | Frame-accurate |
+| **Fast copy** | Copies the original video packets into a new MP4/WebM with no video re-encode. Audio the container accepts (AAC, MP3, Opus, Vorbis) is copied too; other tracks (AC-3, DTS, FLAC, etc.) are converted to AAC/Opus. Every audio track is kept. | Near-instant | Keyframe-aligned; the clip may start a little early |
+| **Precise** | Re-encodes only the selection to H.264 + AAC. Every audio track is exported. | A few seconds for short clips | Frame-accurate |
 
-Exports never overwrite an existing file, and Jumpcut remembers the folder you used last. Fast copy warns when it will start before the requested in point, because it can only begin on a keyframe.
+Exports never overwrite an existing file, even if another process creates that name during encoding. Jumpcut remembers the folder you used last. Fast copy warns when it will start before the requested in point, because it can only begin on a keyframe.
 
 ## Formats
 
@@ -69,9 +70,9 @@ Exports never overwrite an existing file, and Jumpcut remembers the folder you u
 | MKV, H.264/H.265 | Fast stream-copy remux to MP4, cached |
 | MKV, VP9/AV1 + Opus/Vorbis | Fast stream-copy remux to WebM, cached |
 | FFV1, ProRes, MPEG-2, other codecs | One-time H.264 conversion, cached |
-| Multiple audio tracks / subtitles | First audio track only; subtitles are not exposed yet |
+| Multiple audio tracks / subtitles | Plays the first audio track; exports keep every audio track; subtitles are not exposed yet |
 
-**Export:** MP4 with H.264 + AAC, or WebM for VP9/AV1 fast copies.
+**Export:** MP4 for H.264/H.265 sources, WebM for VP8/VP9/AV1 sources. Video is copied in fast mode; incompatible audio is converted to AAC (MP4) or Opus (WebM). Precise mode writes H.264 + AAC MP4.
 
 ## Keyboard
 
@@ -116,7 +117,7 @@ Automatic checks can be disabled in **Settings → Playback → Check for update
 ## Known limitations
 
 - Windows x64 only for now.
-- No subtitle rendering or audio-track picker yet.
+- No subtitle rendering or audio-track picker yet. Exports keep all audio tracks, but subtitles are not included.
 - Fast copy is keyframe-aligned by design; use precise mode when the exact first frame matters.
 - Precise export uses the `libx264` software encoder; hardware encoding is a future optimization.
 - HEVC playback depends on the platform decoder; Jumpcut falls back to conversion when it fails.

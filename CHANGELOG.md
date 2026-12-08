@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 — 2026-12-08
+
+**Copy more files, keep every audio track, cancel cleanly**
+
+- **Fast copy no longer depends on the audio codec** — H.264/H.265/VP8/VP9/AV1 files with AC-3, E-AC-3, DTS, FLAC, or Opus audio used to force a full video re-encode. Fast copy now copies the video and converts only the audio the output container cannot hold.
+- **Every audio track is exported** — previously only the first audio track was included. Fast copy and precise mode now keep all tracks, in order, with language and title metadata.
+- **Better multichannel audio** — converted 5.1/7.1 tracks use higher AAC/Opus bitrates and are not downmixed.
+- **Container policy** — H.264/H.265 exports use MP4; VP8/VP9/AV1 exports use WebM.
+- **Keyframes are streamed** — keyframe packet scans no longer buffer up to 64 MB, and background thumbnail/keyframe work is aborted when switching videos or quitting.
+- **No-overwrite commit** — exports use an atomic no-clobber commit, so a file created during encoding is never deleted or replaced.
+- **Hard-kill fix** — ffmpeg termination now checks exit state rather than `child.killed`, so the SIGKILL fallback remains reachable.
+- **CI tests** — `npm run test:unit` covers planning, real multi-track exports, container policy, and the no-overwrite commit, and runs in CI.
+
 ## 0.1.2 — 2026-12-08
 
 **Creator mark, keyframe-aware cuts, and auto-hide polish**

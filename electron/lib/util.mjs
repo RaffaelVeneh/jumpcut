@@ -33,6 +33,56 @@ export function uniquePath(filePath) {
   return path.join(dir, `${base} (${Date.now()})${ext}`);
 }
 
+/**
+ * Commit a finished temporary export without ever replacing an existing file.
+ * A hard link is atomic and fails with EEXIST if another process won the race.
+ * On filesystems without hard links, fall back to COPYFILE_EXCL and try again
+ * with a fresh suffix.
+ */
+export function commitPartialFile(partialPath, desiredPath) {
+  let candidate = uniquePath(desiredPath);
+  for (let attempt = 0; attempt < 1000; attempt += 1) {
+    try {
+      fs.linkSync(partialPath, candidate);
+      try {
+        fs.unlinkSync(partialPath);
+      } catch {
+        /* the committed file exists; the partial can be cleaned up later */
+      }
+      return candidate;
+    } catch (err) {
+      if (err.code === 'EEXIST') {
+        candidate = uniquePath(desiredPath);
+        continue;
+      }
+      if (['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'EXDEV', 'EACCES'].includes(err.code)) {
+        try {
+          fs.copyFileSync(partialPath, candidate, fs.constants.COPYFILE_EXCL);
+          try {
+            fs.unlinkSync(partialPath);
+          } catch {
+            /* the committed file exists */
+          }
+          return candidate;
+        } catch (copyErr) {
+          if (copyErr.code === 'EEXIST') {
+            candidate = uniquePath(desiredPath);
+            continue;
+          }
+          try {
+            fs.rmSync(candidate, { force: true });
+          } catch {
+            /* best-effort cleanup */
+          }
+          throw copyErr;
+        }
+      }
+      throw err;
+    }
+  }
+  throw new Error('Could not choose an output file name');
+}
+
 export function readJson(filePath, fallback) {
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));

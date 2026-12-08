@@ -258,7 +258,7 @@ try {
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.1.2', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.2.0', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });
@@ -283,6 +283,8 @@ try {
   state = await page.evaluate(() => window.__jumpcut.getState());
   assert(state.media?.plan.mode === 'remux', 'MKV is remuxed instead of re-encoded');
   assert(state.playback === true, 'remuxed MKV is playable');
+  await page.waitForFunction(() => (window.__jumpcut?.getState().keyframeCount ?? 0) > 0);
+  assert((await page.locator('#tl-keyframes .tl-keyframe').count()) > 0, 'keyframes reload after switching videos');
   await page.click('#btn-play');
   await page.waitForTimeout(700);
   state = await page.evaluate(() => window.__jumpcut.getState());

@@ -7,6 +7,20 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.2.0',
+    date: '2026-12-08',
+    title: 'Copy more files, keep every audio track, cancel cleanly',
+    items: [
+      'Fast copy no longer depends on the audio codec: H.264/H.265/VP8/VP9/AV1 video is copied untouched while incompatible audio is converted.',
+      'Exports keep every audio track, with language and title metadata, in both fast copy and precise mode.',
+      '5.1 and 7.1 tracks use higher AAC/Opus bitrates and are not downmixed.',
+      'Keyframe and thumbnail scans are canceled when switching videos or quitting, and keyframe output is streamed instead of buffered.',
+      'Exports commit atomically and never replace a file that appeared during encoding.',
+      'The ffmpeg hard-kill fallback now works after SIGTERM.',
+      'Added unit tests for export planning, audio tracks, container policy, and no-overwrite commits; CI now runs them.',
+    ],
+  },
+  {
     version: '0.1.2',
     date: '2026-12-08',
     title: 'Creator mark, keyframe-aware cuts, and auto-hide polish',

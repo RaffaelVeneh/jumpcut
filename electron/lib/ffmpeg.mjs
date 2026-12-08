@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ffmpegPath, ffprobePath } from './paths.mjs';
 import { parseRate } from './util.mjs';
+import { summarizeAudioStreams } from './plan.mjs';
+
+export { containerArgs } from './container.mjs';
 
 export class CommandError extends Error {
   constructor(message, details = {}) {
@@ -29,7 +32,9 @@ function spawnProcess(bin, args, { signal, windowsHide = true } = {}) {
 }
 
 function killProcess(child) {
-  if (!child || child.killed) return;
+  // child.killed only means a signal was sent, not that the process exited.
+  // Rely on exitCode/signalCode so the hard-kill fallback is actually reachable.
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
   try {
     child.kill('SIGTERM');
   } catch {
@@ -38,7 +43,7 @@ function killProcess(child) {
   // ffmpeg normally exits promptly on SIGTERM. A delayed hard kill covers
   // encoders that are stuck inside a blocking IO call.
   setTimeout(() => {
-    if (!child.killed && child.exitCode === null) {
+    if (child.exitCode === null && child.signalCode === null) {
       try {
         child.kill('SIGKILL');
       } catch {
@@ -107,6 +112,80 @@ export function runProcess(bin, args, { signal, timeoutMs = 0, maxStdout = 4_000
   });
 }
 
+/**
+ * Run a process and invoke `onLine` for each stdout line without buffering all
+ * output. Used for keyframe packet scans, which can be large on long videos.
+ */
+export function runProcessLines(bin, args, { signal, timeoutMs = 0, onLine } = {}) {
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawnProcess(bin, args, { signal });
+    } catch (err) {
+      reject(err);
+      return;
+    }
+
+    let pending = '';
+    let stderr = '';
+    let settled = false;
+    let timer = null;
+
+    function finish(err) {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      if (err) reject(err);
+      else resolve({ stderr });
+    }
+
+    function emit(line) {
+      if (!onLine || settled) return;
+      try {
+        onLine(line);
+      } catch (err) {
+        killProcess(child);
+        finish(err);
+      }
+    }
+
+    const onAbort = () => killProcess(child);
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => {
+        killProcess(child);
+        finish(new CommandError('Timed out', { stderr }));
+      }, timeoutMs);
+    }
+
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      pending += chunk;
+      const lines = pending.split(/\r?\n/);
+      pending = lines.pop() ?? '';
+      for (const line of lines) emit(line);
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+      if (stderr.length > 32_000) stderr = stderr.slice(-16_000);
+    });
+    child.on('error', (err) => finish(err));
+    child.on('close', (code) => {
+      if (pending && !signal?.aborted) emit(pending);
+      if (settled) return;
+      if (signal?.aborted) {
+        finish(new AbortError());
+        return;
+      }
+      if (code === 0) finish(null);
+      else finish(new CommandError(`Process exited with code ${code}`, { stderr, code }));
+    });
+  });
+}
+
 /** Quickly read a media file's stream and format information. */
 export async function probe(filePath) {
   let stat;
@@ -143,6 +222,7 @@ export async function probe(filePath) {
   if (!video) throw new CommandError('This file has no video track');
 
   const audio = streams.find((s) => s.codec_type === 'audio');
+  const audioStreams = summarizeAudioStreams(streams);
   const format = data.format ?? {};
   const duration = Number(format.duration) || Number(video.duration) || 0;
   if (!Number.isFinite(duration) || duration <= 0) {
@@ -177,6 +257,7 @@ export async function probe(filePath) {
     bitrate: Number(format.bit_rate) || Number(video.bit_rate) || 0,
     hasAudio: Boolean(audio),
     audioCodec: audio ? String(audio.codec_name ?? 'unknown') : null,
+    audioStreams,
     audioChannels: audio ? Number(audio.channels) || 0 : 0,
     audioSampleRate: audio ? Number(audio.sample_rate) || 0 : 0,
   };
@@ -278,9 +359,4 @@ export function runFfmpeg(args, { duration = 0, signal, onProgress } = {}) {
   });
 }
 
-export function containerArgs(target, { videoCodec = '' } = {}) {
-  if (target === 'webm') return ['-f', 'webm'];
-  const args = ['-movflags', '+faststart', '-f', 'mp4'];
-  if (videoCodec === 'hevc') args.push('-tag:v', 'hvc1');
-  return args;
-}
+

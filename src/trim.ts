@@ -247,9 +247,11 @@ export class TrimPanel {
     const copyable = Boolean(this.media?.plan.copyable);
     this.els.modeCopy.disabled = !copyable;
     this.els.modeCopyLabel.classList.toggle('is-disabled', !copyable);
-    this.els.modeCopyLabel.title = copyable
-      ? 'Copy the compressed streams without re-encoding'
-      : 'This codec cannot be stream-copied. Use precise mode.';
+    this.els.modeCopyLabel.title = !copyable
+      ? 'This codec cannot be stream-copied. Use precise mode.'
+      : this.media?.plan.copyAudio === 'convert'
+        ? 'Copy the video without re-encoding. Audio the container cannot hold is converted (fast).'
+        : 'Copy the compressed streams without re-encoding';
     if (!copyable && this.mode === 'copy') {
       this.mode = 'precise';
       this.els.modePrecise.checked = true;
