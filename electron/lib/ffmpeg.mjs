@@ -49,7 +49,7 @@ function killProcess(child) {
 }
 
 /** Run a process to completion, collecting its output. */
-export function runProcess(bin, args, { signal, timeoutMs = 0 } = {}) {
+export function runProcess(bin, args, { signal, timeoutMs = 0, maxStdout = 4_000_000 } = {}) {
   return new Promise((resolve, reject) => {
     let child;
     try {
@@ -89,7 +89,7 @@ export function runProcess(bin, args, { signal, timeoutMs = 0 } = {}) {
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
       stdout += chunk;
-      if (stdout.length > 4_000_000) stdout = stdout.slice(-2_000_000);
+      if (stdout.length > maxStdout) stdout = stdout.slice(-Math.floor(maxStdout / 2));
     });
     child.stderr.on('data', (chunk) => {
       stderr += chunk;

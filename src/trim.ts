@@ -14,8 +14,12 @@ type ExportMode = 'copy' | 'precise';
 export interface TrimPanelDeps {
   getMedia(): MediaInfo | null;
   getRange(): { inPoint: number | null; outPoint: number | null };
+  getKeyframes(): number[];
+  getLastExportDir(): string;
   setInAtPlayhead(): void;
   setOutAtPlayhead(): void;
+  setInAtTime(time: number): void;
+  rememberExportDir(dir: string): void;
   clearRange(): void;
   onOpen?(): void;
   onClose?(): void;
@@ -32,12 +36,17 @@ function baseName(filePath: string): string {
   return parts[parts.length - 1] ?? filePath;
 }
 
+function dirName(filePath: string): string {
+  return filePath.replace(/[\\/][^\\/]*$/, '');
+}
+
 export class TrimPanel {
   private deps: TrimPanelDeps;
   private media: MediaInfo | null = null;
   private mode: ExportMode = 'copy';
   private rangeIn: number | null = null;
   private rangeOut: number | null = null;
+  private keyframes: number[] = [];
   private outputTouched = false;
   private job: TrimJob | null = null;
   private pollTimer = 0;
@@ -58,6 +67,10 @@ export class TrimPanel {
     outValue: byId('drawer-out'),
     lenValue: byId('drawer-len'),
     hint: byId('trim-hint'),
+    keyframeNote: byId('keyframe-note'),
+    keyframeTitle: byId('keyframe-note-title'),
+    keyframeDetail: byId('keyframe-note-detail'),
+    snapKeyframe: byId<HTMLButtonElement>('btn-snap-keyframe'),
     modeCopy: byId<HTMLInputElement>('mode-copy'),
     modePrecise: byId<HTMLInputElement>('mode-precise'),
     modeCopyLabel: byId('mode-copy-label'),
@@ -103,6 +116,11 @@ export class TrimPanel {
     this.refresh();
   }
 
+  setKeyframes(times: number[]): void {
+    this.keyframes = Array.isArray(times) ? times : [];
+    this.updateKeyframeNote();
+  }
+
   open(): void {
     if (!this.media) {
       toast('Open a video first.');
@@ -139,6 +157,8 @@ export class TrimPanel {
     this.media = media;
     this.rangeIn = null;
     this.rangeOut = null;
+    this.keyframes = [];
+    this.els.keyframeNote.hidden = true;
     this.outputTouched = false;
     this.els.path.value = '';
     this.els.state.hidden = true;
@@ -186,6 +206,14 @@ export class TrimPanel {
     this.els.setIn.addEventListener('click', () => this.deps.setInAtPlayhead());
     this.els.setOut.addEventListener('click', () => this.deps.setOutAtPlayhead());
     this.els.clear.addEventListener('click', () => this.deps.clearRange());
+    this.els.snapKeyframe.addEventListener('click', () => {
+      const { inPoint } = this.range();
+      if (inPoint == null) return;
+      const keyframe = this.keyframeBefore(inPoint);
+      if (keyframe == null) return;
+      this.deps.setInAtTime(keyframe);
+      toast(`In point aligned to keyframe at ${formatPrecise(keyframe)}.`, 'success', 2200);
+    });
     this.els.modeCopy.addEventListener('change', () => this.onModeChange('copy'));
     this.els.modePrecise.addEventListener('change', () => this.onModeChange('precise'));
     this.els.path.addEventListener('input', () => {
@@ -254,12 +282,51 @@ export class TrimPanel {
       ? 'Set points at the playhead, or drag the orange handles on the timeline.'
       : 'Open a video to set a trim range.';
 
-    this.els.note.textContent = 'Exports save next to the source. Existing files are never overwritten.';
+    this.els.note.textContent = 'Exports go to the folder you choose. Existing files are never overwritten.';
 
     this.updateModeAvailability();
+    this.updateKeyframeNote();
     this.updateMeta();
     this.updateStartState();
     if (!this.outputTouched && duration != null) this.scheduleSuggestion();
+  }
+
+  private keyframeBefore(time: number): number | null {
+    let low = 0;
+    let high = this.keyframes.length - 1;
+    let found: number | null = null;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const value = this.keyframes[mid];
+      if (value <= time) {
+        found = value;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return found;
+  }
+
+  private updateKeyframeNote(): void {
+    const inPoint = this.range().inPoint;
+    if (this.mode !== 'copy' || inPoint == null || this.keyframes.length === 0) {
+      this.els.keyframeNote.hidden = true;
+      return;
+    }
+    const keyframe = this.keyframeBefore(inPoint);
+    if (keyframe == null) {
+      this.els.keyframeNote.hidden = true;
+      return;
+    }
+    const delta = inPoint - keyframe;
+    if (delta < 0.06) {
+      this.els.keyframeNote.hidden = true;
+      return;
+    }
+    this.els.keyframeNote.hidden = false;
+    this.els.keyframeTitle.textContent = `Fast copy begins at ${formatPrecise(keyframe)}`;
+    this.els.keyframeDetail.textContent = `${delta.toFixed(2)}s earlier than your in point — the previous keyframe.`;
   }
 
   private updateMeta(): void {
@@ -304,6 +371,7 @@ export class TrimPanel {
       inPoint,
       outPoint,
       mode: this.mode,
+      directory: this.deps.getLastExportDir(),
     });
     if (seq !== this.suggestSeq || this.outputTouched) return;
     if (result.ok) {
@@ -422,6 +490,7 @@ export class TrimPanel {
         this.els.donePath.textContent = `${formatBytes(job.size)} · ${formatDurationShort(job.duration)} · ${this.mode === 'copy' ? 'fast copy' : 'precise'}`;
         this.els.path.value = job.outPath ?? this.els.path.value;
         this.els.path.title = this.els.path.value;
+        if (job.outPath) this.deps.rememberExportDir(dirName(job.outPath));
         this.updateMeta();
         this.els.percent.textContent = '100%';
         toast('Clip exported.', 'success');

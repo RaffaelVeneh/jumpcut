@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { probe, runFfmpeg, containerArgs, AbortError } from './ffmpeg.mjs';
+import { probe, runFfmpeg, runProcess, containerArgs, AbortError } from './ffmpeg.mjs';
 import { mediaId, planPlayback, prepareKey } from './plan.mjs';
-import { mediaCacheDir, visualsCacheDir } from './paths.mjs';
+import { ffprobePath, mediaCacheDir, visualsCacheDir } from './paths.mjs';
 import { exists } from './util.mjs';
 
 const THUMB_COUNT = 12;
@@ -442,10 +442,58 @@ export class MediaService {
     };
   }
 
+  ensureKeyframes(entry) {
+    if (entry.keyframes) return entry.keyframes;
+    const state = { status: 'running', times: [] };
+    entry.keyframes = state;
+
+    void runProcess(
+      ffprobePath(),
+      [
+        '-v', 'error',
+        '-select_streams', 'v:0',
+        '-show_packets',
+        '-show_entries', 'packet=pts_time,flags',
+        '-of', 'csv=p=0',
+        entry.info.path,
+      ],
+      { timeoutMs: 180_000, maxStdout: 64_000_000 },
+    )
+      .then(({ stdout }) => {
+        const times = [];
+        for (const line of stdout.split(/\r?\n/)) {
+          const comma = line.lastIndexOf(',');
+          if (comma < 0) continue;
+          const flags = line.slice(comma + 1).trim();
+          if (!flags.includes('K')) continue;
+          const time = Number(line.slice(0, comma));
+          if (Number.isFinite(time) && time >= 0) times.push(time);
+        }
+        times.sort((a, b) => a - b);
+        state.times = times.filter((time, index) => index === 0 || time !== times[index - 1]);
+        state.status = 'done';
+      })
+      .catch(() => {
+        state.status = 'error';
+      });
+
+    return state;
+  }
+
+  keyframesView(id) {
+    const entry = this.entries.get(id);
+    if (!entry) throw new Error('Media is not open');
+    const state = this.ensureKeyframes(entry);
+    return { status: state.status, times: state.times };
+  }
+
   async openAndWarm(filePath) {
     const result = await this.open(filePath);
     const entry = this.entries.get(result.media.id);
-    if (entry) void this.ensureVisuals(entry);
+    if (entry) {
+      void this.ensureVisuals(entry);
+      void this.ensureKeyframes(entry);
+    }
     return result;
   }
 

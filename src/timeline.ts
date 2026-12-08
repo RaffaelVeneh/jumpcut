@@ -13,6 +13,7 @@ interface TimelineElements {
   strip: HTMLElement;
   wave: HTMLElement;
   buffer: HTMLElement;
+  keyframes: HTMLElement;
   dimLeft: HTMLElement;
   dimRight: HTMLElement;
   range: HTMLElement;
@@ -33,6 +34,7 @@ export class Timeline {
   private els: TimelineElements;
   private deps: TimelineDeps;
   private frames: HTMLImageElement[] = [];
+  private keyframeTimes: number[] = [];
   private duration = 0;
   private inPoint: number | null = null;
   private outPoint: number | null = null;
@@ -46,6 +48,7 @@ export class Timeline {
       strip: byId('tl-strip'),
       wave: byId('tl-wave'),
       buffer: byId('tl-buffer'),
+      keyframes: byId('tl-keyframes'),
       dimLeft: byId('tl-dim-left'),
       dimRight: byId('tl-dim-right'),
       range: byId('tl-range'),
@@ -70,7 +73,13 @@ export class Timeline {
     if (this.inPoint != null && this.inPoint > next) this.inPoint = null;
     if (this.outPoint != null && this.outPoint > next) this.outPoint = null;
     this.els.root.setAttribute('aria-valuemax', String(next));
+    this.renderKeyframes();
     this.render();
+  }
+
+  setKeyframes(times: number[]): void {
+    this.keyframeTimes = Array.isArray(times) ? times : [];
+    this.renderKeyframes();
   }
 
   setSelection(inPoint: number | null, outPoint: number | null): void {
@@ -138,6 +147,8 @@ export class Timeline {
       img.style.visibility = '';
     });
     this.setWave(null);
+    this.keyframeTimes = [];
+    this.els.keyframes.replaceChildren();
     this.els.buffer.style.width = '0%';
     this.els.hover.hidden = true;
     this.els.root.setAttribute('aria-valuemax', '0');
@@ -277,6 +288,26 @@ export class Timeline {
 
   private hideHover(): void {
     this.els.hover.hidden = true;
+  }
+
+  private renderKeyframes(): void {
+    const container = this.els.keyframes;
+    container.replaceChildren();
+    if (this.duration <= 0 || this.keyframeTimes.length === 0) return;
+
+    // A filmstrip of 3,000 ticks is both slow and useless visually. Keep the
+    // markers meaningful, while the full list remains available to the trim UI.
+    const step = Math.max(1, Math.ceil(this.keyframeTimes.length / 260));
+    const fragment = document.createDocumentFragment();
+    for (let i = 0; i < this.keyframeTimes.length; i += step) {
+      const time = this.keyframeTimes[i];
+      if (!(time >= 0) || time > this.duration) continue;
+      const marker = document.createElement('span');
+      marker.className = 'tl-keyframe';
+      marker.style.left = `${(time / this.duration) * 100}%`;
+      fragment.append(marker);
+    }
+    container.append(fragment);
   }
 
   private render(): void {

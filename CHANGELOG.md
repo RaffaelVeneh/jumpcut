@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2 — 2026-12-08
+
+**Creator mark, keyframe-aware cuts, and auto-hide polish**
+
+- **Creator mark** — Raffael Vincent's RV logo now appears in About and the home footer.
+- **Auto-hide polish** — auto-hide only engages while playing. Pausing brings the control deck back, and opening a new video no longer hides controls before you interact.
+- **Keyframe markers** — cyan ticks on the timeline show where fast copy can actually begin.
+- **Fast-copy warning** — if the cut will start earlier than your in point, the trim drawer shows where and offers a one-click **Snap in** to that keyframe.
+- **Last export folder** — Jumpcut remembers the folder used for the previous export.
+- **Update check timestamp** — About shows when updates were last checked.
+- **Code-signing guide** — documented the certificate, SignPath, and antivirus-reporting process for future releases.
+
 ## 0.1.1 — 2026-12-08
 
 **Auto-hide, quick jump editing, and updates**

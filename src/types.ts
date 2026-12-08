@@ -61,6 +61,11 @@ export interface Visuals {
   wave: string | null;
 }
 
+export interface Keyframes {
+  status: 'running' | 'done' | 'error';
+  times: number[];
+}
+
 export interface TrimJob {
   id: string;
   status: 'running' | 'done' | 'error' | 'cancelled';
@@ -135,6 +140,7 @@ export interface JumpcutApi {
   prepare(id: string, options?: { forceTranscode?: boolean }): Promise<ApiResult<{ prepare: PrepareState | null; playback: Playback | null }>>;
   cancelPrepare(id: string): Promise<ApiResult<{ cancelled: boolean }>>;
   visuals(id: string): Promise<ApiResult<Visuals>>;
+  keyframes(id: string): Promise<ApiResult<Keyframes>>;
   recents(): Promise<ApiResult<{ items: RecentItem[] }>>;
   removeRecent(filePath: string): Promise<ApiResult<Record<string, never>>>;
   clearRecents(): Promise<ApiResult<Record<string, never>>>;
@@ -143,6 +149,7 @@ export interface JumpcutApi {
     inPoint: number;
     outPoint: number;
     mode: 'copy' | 'precise';
+    directory?: string;
   }): Promise<ApiResult<{ path: string; ext: string }>>;
   startTrim(request: {
     mediaId: string;
@@ -175,6 +182,7 @@ export interface Settings {
   speed: number;
   autoHideControls: boolean;
   autoCheckUpdates: boolean;
+  lastExportDir: string;
 }
 
 export interface JumpcutDebug {

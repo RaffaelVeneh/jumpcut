@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('jumpcut', {
   prepare: (id, options) => ipcRenderer.invoke('media:prepare', id, options),
   cancelPrepare: (id) => ipcRenderer.invoke('media:cancel-prepare', id),
   visuals: (id) => ipcRenderer.invoke('media:visuals', id),
+  keyframes: (id) => ipcRenderer.invoke('media:keyframes', id),
   recents: () => ipcRenderer.invoke('recents:list'),
   removeRecent: (filePath) => ipcRenderer.invoke('recents:remove', filePath),
   clearRecents: () => ipcRenderer.invoke('recents:clear'),

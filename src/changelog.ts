@@ -7,6 +7,20 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.1.2',
+    date: '2026-12-08',
+    title: 'Creator mark, keyframe-aware cuts, and auto-hide polish',
+    items: [
+      'Raffael Vincent’s RV mark now appears in About and the home footer.',
+      'Auto-hide only engages while playing. Pausing brings the control deck back, and a new video no longer hides controls before you interact.',
+      'Keyframe markers on the timeline show where fast copy can actually start.',
+      'Fast copy warns when it will begin before your in point and offers a one-click “Snap in” to that keyframe.',
+      'Jumpcut remembers the last export folder for the next clip.',
+      'About now shows when updates were last checked.',
+      'Added a code-signing guide for future signed releases.',
+    ],
+  },
+  {
     version: '0.1.1',
     date: '2026-12-08',
     title: 'Auto-hide, quick jump editing, and updates',

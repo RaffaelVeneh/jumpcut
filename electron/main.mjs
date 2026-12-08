@@ -10,7 +10,15 @@ import { logError } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
 import { isVideoExtension, safeFileName, uniquePath } from './lib/util.mjs';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.2';
+
+// Isolated profiles (tests, portable builds) must be applied before the
+// single-instance lock, otherwise they would collide with an installed copy.
+if (process.env.JUMPCUT_USER_DATA) {
+  app.setPath('userData', path.resolve(process.env.JUMPCUT_USER_DATA));
+}
+app.setName('Jumpcut');
+
 const gotLock = app.requestSingleInstanceLock();
 
 if (!gotLock) {
@@ -20,14 +28,9 @@ if (!gotLock) {
 }
 
 function run() {
-  app.setName('Jumpcut');
   app.setAppUserModelId('app.jumpcut.player');
   app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
   app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport');
-
-  if (process.env.JUMPCUT_USER_DATA) {
-    app.setPath('userData', path.resolve(process.env.JUMPCUT_USER_DATA));
-  }
 
   /** @type {BrowserWindow | null} */
   let win = null;
@@ -311,6 +314,11 @@ function run() {
       return { ok: true, ...media.visualsView(id) };
     });
 
+    handle('media:keyframes', (id) => {
+      if (!media) throw new Error('Not ready');
+      return { ok: true, ...media.keyframesView(id) };
+    });
+
     handle('recents:list', () => {
       if (!recents || !server) throw new Error('Not ready');
       const items = recents.list().map((item) => {
@@ -333,7 +341,7 @@ function run() {
       return { ok: true };
     });
 
-    handle('trim:suggest-output', ({ mediaId, inPoint, outPoint, mode } = {}) => {
+    handle('trim:suggest-output', ({ mediaId, inPoint, outPoint, mode, directory } = {}) => {
       if (!media) throw new Error('Not ready');
       const entry = media.getEntry(mediaId);
       if (!entry) throw new Error('Open a video first');
@@ -346,8 +354,17 @@ function run() {
       const to = Math.max(from, Number(outPoint) || 0);
       const base = path.basename(entry.info.path, path.extname(entry.info.path));
       const stamp = `${fileNameTime(from)}-${fileNameTime(to)}`;
+      let targetDir = entry.info.dir;
+      if (typeof directory === 'string' && directory.trim()) {
+        try {
+          const requested = path.resolve(directory);
+          if (fs.statSync(requested).isDirectory()) targetDir = requested;
+        } catch {
+          /* fall back to the source folder */
+        }
+      }
       const desired = path.join(
-        entry.info.dir,
+        targetDir,
         `${safeFileName(base)}_trim_${stamp}.${ext}`,
       );
       return { ok: true, path: uniquePath(desired), ext };

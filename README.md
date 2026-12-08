@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
 >
-> [All releases](../../releases) · [What’s new in 0.1.1](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.1.2](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -31,7 +31,8 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 - **Fast copy or precise cut.** Fast copy is lossless and near-instant but snaps to keyframes. Precise re-encodes only the selected range and is frame-accurate.
 - **Quick jump that fits you.** The ← and → keys use separate amounts you choose — 5s back and 15s forward, 3s/10s, whatever. Defaults are **5s / 15s**.
 - **Right-click the jump buttons** to edit just that amount, or jump into Settings.
-- **Auto-hide controls.** The player deck gets out of the way when your pointer leaves it, and comes back when you move to the bottom edge. On by default; toggle it in the deck or Settings.
+- **Auto-hide controls.** While playing, the deck gets out of the way when your pointer leaves it, and comes back when you move to the bottom edge. Pausing brings it back. On by default; toggle it in the deck or Settings.
+- **Keyframe-aware fast cuts.** Cyan markers show where fast copy will actually start. Jumpcut warns when the cut begins before your in point and can snap the in point to that keyframe.
 - **A real player too.** Timeline with thumbnails and waveform, playback speed, volume, frame stepping, fullscreen, selection looping, and recent files.
 - **MKV without pain.** H.264/H.265 MKV is remuxed to MP4; VP9/AV1 is remuxed to WebM. Cached for the next open.
 - **One-time conversion** for codecs the built-in player can’t decode (FFV1, ProRes, etc.). The H.264 copy is cached.
@@ -55,7 +56,7 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 | **Fast copy** | Copies the original H.264/H.265 packets into a new MP4/WebM. No re-encode, no quality loss. | Near-instant | Keyframe-aligned; the clip may start a little early |
 | **Precise** | Re-encodes only the selection to H.264 + AAC. | A few seconds for short clips | Frame-accurate |
 
-Exports are saved next to the source file and never overwrite an existing file.
+Exports never overwrite an existing file, and Jumpcut remembers the folder you used last. Fast copy warns when it will start before the requested in point, because it can only begin on a keyframe.
 
 ## Formats
 
@@ -124,8 +125,12 @@ Automatic checks can be disabled in **Settings → Playback → Check for update
 
 ## Created by
 
+<img src="public/creator-logo.svg" width="52" height="52" alt="Raffael Vincent logo" align="left" style="margin-right:12px" />
+
 **Raffael Vincent** — fullstack, mobile, and DevOps.  
 [vincentrafnh.dev](https://vincentrafnh.dev/) · [GitHub](https://github.com/RaffaelVeneh)
+
+<br clear="left" />
 
 ## License
 

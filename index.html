@@ -125,6 +125,7 @@
             <div class="footer-links">
               <button class="text-btn" id="btn-shortcuts-home">All shortcuts</button>
               <button class="text-btn" id="btn-about-home">About</button>
+              <button class="text-btn creator-link" id="btn-creator-home">by Raffael Vincent</button>
               <span class="version" id="version-label"></span>
             </div>
           </footer>
@@ -200,6 +201,7 @@
               <div class="tl-strip" id="tl-strip"></div>
               <div class="tl-wave" id="tl-wave" hidden></div>
               <div class="tl-buffer" id="tl-buffer"></div>
+              <div class="tl-keyframes" id="tl-keyframes" aria-hidden="true"></div>
               <div class="tl-dim" id="tl-dim-left" hidden></div>
               <div class="tl-dim" id="tl-dim-right" hidden></div>
               <div class="tl-range" id="tl-range" hidden>
@@ -310,6 +312,14 @@
           </div>
           <p class="hint" id="trim-hint">Drag the orange handles on the timeline, or use <kbd>I</kbd> and <kbd>O</kbd>.</p>
 
+          <div class="keyframe-note" id="keyframe-note" hidden>
+            <span class="kf-dot" aria-hidden="true"></span>
+            <div class="kf-copy">
+              <b id="keyframe-note-title">Fast copy starts earlier</b>
+              <small id="keyframe-note-detail"></small>
+            </div>
+            <button class="text-btn" id="btn-snap-keyframe">Snap in</button>
+          </div>
 
           <fieldset class="mode-group">
             <legend>Export mode</legend>
@@ -376,7 +386,7 @@
         </div>
 
         <footer class="drawer-foot">
-          <p class="note" id="drawer-note">Fast copy keeps the original streams. Precise mode always writes H.264 + AAC to MP4.</p>
+          <p class="note" id="drawer-note">Exports go to the folder you choose. Existing files are never overwritten.</p>
           <button class="btn btn-primary btn-export-lg" id="btn-start-export">Export clip</button>
         </footer>
       </aside>
@@ -445,7 +455,7 @@
                 <span class="switch" aria-hidden="true"></span>
               </label>
               <label class="toggle-row" for="setting-auto-hide">
-                <span><b>Auto-hide controls</b><small>Hide the control panel when the pointer leaves it. Move to the bottom edge to bring it back.</small></span>
+                <span><b>Auto-hide controls</b><small>While playing, hide the control panel when the pointer leaves it. Move to the bottom edge to bring it back.</small></span>
                 <input type="checkbox" id="setting-auto-hide" />
                 <span class="switch" aria-hidden="true"></span>
               </label>
@@ -571,7 +581,7 @@
             <div class="about-hero">
               <img class="about-logo" src="./icon.png" alt="" />
               <div>
-                <b>Jumpcut <span id="about-version">v0.1.1</span></b>
+                <b>Jumpcut <span id="about-version">v0.1.2</span></b>
                 <p>A local-first video player and trimmer for the five-second edit.</p>
               </div>
             </div>
@@ -582,7 +592,7 @@
 
             <div class="about-block">
               <div class="about-block-head">
-                <h3>What’s new in <span id="about-release-version">0.1.1</span></h3>
+                <h3>What’s new in <span id="about-release-version">0.1.2</span></h3>
                 <button class="text-btn" id="btn-full-changelog">Full changelog ↗</button>
               </div>
               <ul class="release-notes" id="about-release-notes"></ul>
@@ -595,7 +605,7 @@
               </div>
               <div class="about-update-row">
                 <div>
-                  <b id="about-update-version">You’re on v0.1.1</b>
+                  <b id="about-update-version">You’re on v0.1.2</b>
                   <small>Updates download the installer from GitHub Releases.</small>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="btn-check-updates">Check for updates</button>
@@ -604,6 +614,7 @@
                 <div class="progress-track"><div class="progress-fill" id="about-update-progress-fill"></div></div>
                 <span id="about-update-progress-text">Downloading…</span>
               </div>
+              <p class="about-last-checked" id="about-last-checked">Not checked yet.</p>
               <div class="about-maintenance">
                 <button class="text-btn" id="btn-reinstall">Repair / reinstall Jumpcut…</button>
                 <span>Downloads the latest installer and lets you repair the app without losing settings.</span>
@@ -613,7 +624,7 @@
             <div class="about-block creator-block">
               <h3>Created by</h3>
               <div class="creator-row">
-                <span class="creator-avatar">RV</span>
+                <img class="creator-logo" src="./creator-logo.svg" alt="Raffael Vincent logo" />
                 <div>
                   <b>Raffael Vincent</b>
                   <small>Fullstack · Mobile · DevOps</small>
@@ -642,7 +653,7 @@
             </button>
           </header>
           <div class="modal-body">
-            <p class="update-sub" id="update-sub">You’re on v0.1.1. A newer version is available.</p>
+            <p class="update-sub" id="update-sub">You’re on v0.1.2. A newer version is available.</p>
             <div class="update-notes" id="update-notes"></div>
             <div class="update-progress" id="update-progress-wrap" hidden>
               <div class="progress-track"><div class="progress-fill" id="update-progress"></div></div>

@@ -90,16 +90,26 @@ try {
     })
     .catch(() => {});
 
-  // Auto-hide is on by default: leaving the deck hides it, the bottom handle
-  // brings it back, and the toggle turns the behavior off.
+  // Auto-hide only applies while playing. Paused controls stay visible.
+  await page.mouse.move(720, 400);
+  await page.waitForTimeout(1200);
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(state.controlsHidden === false, 'paused controls do not auto-hide');
+
+  await page.click('#btn-play');
   await page.mouse.move(720, 400);
   await page.waitForTimeout(1300);
   state = await page.evaluate(() => window.__jumpcut.getState());
-  assert(state.controlsHidden === true, 'controls auto-hide when the pointer leaves the deck');
+  assert(state.controlsHidden === true, 'controls auto-hide during playback away from the deck');
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(state.controlsHidden === false, 'pausing brings the controls back');
+
   await page.mouse.move(720, 860);
   await page.waitForTimeout(500);
   state = await page.evaluate(() => window.__jumpcut.getState());
-  assert(state.controlsHidden === false, 'moving to the bottom edge reveals the controls');
+  assert(state.controlsHidden === false, 'moving to the bottom edge keeps the controls visible');
   await page.click('#btn-auto-hide');
   await page.waitForTimeout(300);
   state = await page.evaluate(() => window.__jumpcut.getState());
@@ -154,12 +164,21 @@ try {
   state = await page.evaluate(() => window.__jumpcut.getState());
   assert(state.inPoint != null && state.outPoint != null, 'in/out points are set');
   assert(!(await page.locator('#chip-len').isHidden()), 'selection length chip is visible');
+
+  await page.waitForFunction(() => (window.__jumpcut?.getState().keyframeCount ?? 0) > 0);
+  assert((await page.locator('#tl-keyframes .tl-keyframe').count()) > 0, 'keyframe markers render');
   await page.screenshot({ path: path.join(shots, '02-selection.png') });
 
   await page.click('#btn-export');
   await page.waitForSelector('#trim-drawer.is-open');
   await page.waitForTimeout(450);
+  assert(!(await page.locator('#keyframe-note').isHidden()), 'fast-copy keyframe warning is shown');
   await page.screenshot({ path: path.join(shots, '03-trim-panel.png') });
+  await page.click('#btn-snap-keyframe');
+  await page.waitForTimeout(250);
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(Math.abs((state.inPoint ?? 0) - 4) < 0.15, 'snap in aligns the in point to the keyframe');
+  await page.evaluate(() => window.__jumpcut.setRange(5.5, 10.5));
 
   const fastPath = path.join(outDir, 'fast-cut.mp4');
   await page.fill('#output-path', fastPath);
@@ -170,6 +189,29 @@ try {
   console.log(`  fast clip duration: ${fastDuration.toFixed(2)}s`);
   assert(fastDuration > 4 && fastDuration < 9, 'fast export duration is plausible');
   await page.screenshot({ path: path.join(shots, '04-export-done.png') });
+
+  const rememberedDir = await page.evaluate(() => {
+    try {
+      return JSON.parse(localStorage.getItem('jumpcut.settings.v1') ?? '{}').lastExportDir ?? '';
+    } catch {
+      return '';
+    }
+  });
+  assert(rememberedDir === outDir, 'the export folder is remembered');
+  const nextSuggestion = await page.evaluate(async (directory) => {
+    const current = window.__jumpcut.getState();
+    return window.jumpcut.suggestOutput({
+      mediaId: current.media.id,
+      inPoint: 2,
+      outPoint: 3,
+      mode: 'precise',
+      directory,
+    });
+  }, rememberedDir);
+  assert(
+    nextSuggestion.ok && path.dirname(nextSuggestion.path) === outDir,
+    'the remembered folder is used for the next suggestion',
+  );
 
   // Precise export, frame-accurate duration.
   await page.evaluate(() => window.__jumpcut.setRange(2, 7));
@@ -216,8 +258,9 @@ try {
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.1.1', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.1.2', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
+  await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });
   await page.click('#btn-done-about');
 

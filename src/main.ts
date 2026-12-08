@@ -53,6 +53,7 @@ const ui = {
   clearRecents: byId<HTMLButtonElement>('btn-clear-recents'),
   shortcutsHome: byId<HTMLButtonElement>('btn-shortcuts-home'),
   aboutHome: byId<HTMLButtonElement>('btn-about-home'),
+  creatorHome: byId<HTMLButtonElement>('btn-creator-home'),
 
   stage: byId('stage'),
   stageFrame: byId('stage-frame'),
@@ -148,6 +149,7 @@ const ui = {
   aboutReleaseNotes: byId('about-release-notes'),
   aboutUpdateStatus: byId('about-update-status'),
   aboutUpdateVersion: byId('about-update-version'),
+  aboutLastChecked: byId('about-last-checked'),
   aboutUpdateProgress: byId('about-update-progress'),
   aboutUpdateProgressFill: byId('about-update-progress-fill'),
   aboutUpdateProgressText: byId('about-update-progress-text'),
@@ -189,10 +191,13 @@ let prepareWatchId = '';
 let prepareTimer = 0;
 let visualsWatchId = '';
 let visualsTimer = 0;
+let keyframes: number[] = [];
+let keyframesWatchId = '';
+let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.1.1';
+let appVersion = '0.1.2';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -204,6 +209,8 @@ let updateInfo: UpdateRelease | null = null;
 let updatePromptShown = false;
 let updateDownloading = false;
 let autoCheckStarted = false;
+let lastUpdateCheckAt: number | null = null;
+let lastUpdateCheckFailed = false;
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 const GITHUB_URL = 'https://github.com/RaffaelVeneh/jumpcut';
@@ -223,6 +230,11 @@ const player = new Player(ui.video, {
   onPlayState(playing) {
     ui.playButton.classList.toggle('is-playing', playing);
     ui.playButton.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    if (!playing) {
+      showControls();
+    } else if (settings.get().autoHideControls) {
+      scheduleControlsHide(1200);
+    }
     updateBigPlay();
   },
   onReady() {
@@ -259,8 +271,12 @@ const timeline = new Timeline({
 const trimPanel = new TrimPanel({
   getMedia: () => media,
   getRange: () => ({ inPoint: rangeIn, outPoint: rangeOut }),
+  getKeyframes: () => keyframes,
+  getLastExportDir: () => settings.get().lastExportDir,
   setInAtPlayhead: () => setInAt(player.currentTime),
   setOutAtPlayhead: () => setOutAt(player.currentTime),
+  setInAtTime: (time: number) => setInAt(time),
+  rememberExportDir: (dir: string) => settings.update({ lastExportDir: dir }),
   clearRange: () => clearRange(),
   onOpen: () => {
     closeSpeedMenu();
@@ -337,6 +353,7 @@ async function init(): Promise<void> {
       inPoint: rangeIn,
       outPoint: rangeOut,
       controlsHidden,
+      keyframeCount: keyframes.length,
       updatePromptOpen: !ui.updateScrim.hidden,
       updateVersion: updateInfo?.version ?? null,
     }),
@@ -396,6 +413,10 @@ async function openFile(filePath: string): Promise<void> {
 function applyMedia(data: OpenData): void {
   stopPrepareWatch();
   stopVisualsWatch();
+  stopKeyframesWatch();
+  keyframes = [];
+  timeline.setKeyframes([]);
+  trimPanel.setKeyframes([]);
   if (media && media.id !== data.media.id) void window.jumpcut.cancelPrepare(media.id);
   closeAllPanels();
   showControls();
@@ -435,6 +456,7 @@ function applyMedia(data: OpenData): void {
 
   updateMediaChips();
   updateBigPlay();
+  refreshKeyframes(media.id);
 
   if (data.playback) {
     loadPlayback(data.playback);
@@ -477,7 +499,6 @@ function loadPlayback(next: Playback): void {
   player.load(next.url, next.mime);
   updateBigPlay();
   if (media) refreshVisuals(media.id);
-  scheduleControlsHide(1500);
 }
 
 function watchPrepare(id: string): void {
@@ -863,6 +884,7 @@ function autoHideAllowed(): boolean {
     settings.get().autoHideControls &&
     Boolean(media) &&
     Boolean(playback) &&
+    !player.paused &&
     !isAnyOverlayOpen() &&
     ui.prepareOverlay.hidden &&
     ui.errorOverlay.hidden &&
@@ -1105,6 +1127,21 @@ function renderAboutContent(): void {
     }),
   );
   updateAboutInfo();
+  updateLastCheckedLabel();
+}
+
+function updateLastCheckedLabel(): void {
+  if (!lastUpdateCheckAt) {
+    ui.aboutLastChecked.textContent = 'Not checked yet.';
+    return;
+  }
+  const time = new Date(lastUpdateCheckAt).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  ui.aboutLastChecked.textContent = lastUpdateCheckFailed
+    ? `Last check failed at ${time}.`
+    : `Last checked at ${time}.`;
 }
 
 function updateAboutStatus(): void {
@@ -1131,6 +1168,7 @@ function openAbout(): void {
   ui.reinstall.disabled = false;
   ui.checkUpdates.disabled = false;
   renderAboutContent();
+  updateLastCheckedLabel();
   ui.aboutScrim.hidden = false;
 }
 
@@ -1271,6 +1309,9 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   }
   const result = await window.jumpcut.checkUpdate();
   if (manual) ui.checkUpdates.disabled = false;
+  lastUpdateCheckAt = Date.now();
+  lastUpdateCheckFailed = !result.ok;
+  updateLastCheckedLabel();
 
   if (!result.ok) {
     if (manual) {
@@ -1533,6 +1574,8 @@ async function goHome(): Promise<void> {
   openSeq += 1;
   stopPrepareWatch();
   stopVisualsWatch();
+  stopKeyframesWatch();
+  keyframes = [];
   if (media) void window.jumpcut.cancelPrepare(media.id);
   showControls();
   closeSkipMenu();
@@ -1592,6 +1635,36 @@ function stopVisualsWatch(): void {
   if (visualsTimer) {
     window.clearTimeout(visualsTimer);
     visualsTimer = 0;
+  }
+}
+
+function refreshKeyframes(id: string): void {
+  stopKeyframesWatch();
+  keyframesWatchId = id;
+  let attempts = 0;
+
+  const tick = async (): Promise<void> => {
+    if (keyframesWatchId !== id) return;
+    const result = await window.jumpcut.keyframes(id);
+    if (keyframesWatchId !== id) return;
+    if (!result.ok) return;
+    keyframes = result.times;
+    timeline.setKeyframes(keyframes);
+    trimPanel.setKeyframes(keyframes);
+    if (result.status === 'running' && attempts < 180) {
+      attempts += 1;
+      keyframesTimer = window.setTimeout(() => void tick(), 800);
+    }
+  };
+
+  keyframesTimer = window.setTimeout(() => void tick(), 300);
+}
+
+function stopKeyframesWatch(): void {
+  keyframesWatchId = '';
+  if (keyframesTimer) {
+    window.clearTimeout(keyframesTimer);
+    keyframesTimer = 0;
   }
 }
 
@@ -1834,6 +1907,7 @@ function bindUi(): void {
   ui.settingsButton.addEventListener('click', () => openSettings());
   ui.shortcutsHome.addEventListener('click', () => openShortcuts());
   ui.aboutHome.addEventListener('click', () => openAbout());
+  ui.creatorHome.addEventListener('click', () => openAbout());
   ui.aboutFromSettings.addEventListener('click', () => {
     closeSettings();
     openAbout();

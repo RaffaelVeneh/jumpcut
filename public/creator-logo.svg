@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="rv-bg" cx="35%" cy="28%" r="78%">
+      <stop offset="0%" stop-color="#0d1b38" />
+      <stop offset="65%" stop-color="#050811" />
+      <stop offset="100%" stop-color="#020307" />
+    </radialGradient>
+    <linearGradient id="rv-ring" x1="8" y1="46" x2="56" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2b5cff" stop-opacity="0.25" />
+      <stop offset="48%" stop-color="#7dd3fc" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#2b5cff" stop-opacity="0.85" />
+    </linearGradient>
+    <linearGradient id="rv-v" x1="35" y1="20" x2="50" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f4f7fb" />
+      <stop offset="100%" stop-color="#7dd3fc" />
+    </linearGradient>
+  </defs>
+
+  <!-- Deep Space Rounded Tile -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#rv-bg)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="#7dd3fc" stroke-opacity="0.26" stroke-width="1.5" />
+
+  <!-- Tilted Gravitational Accretion Orbit -->
+  <ellipse
+    cx="32"
+    cy="33"
+    rx="24.5"
+    ry="8.5"
+    transform="rotate(-22 32 33)"
+    stroke="url(#rv-ring)"
+    stroke-width="2.1"
+    stroke-opacity="0.72"
+  />
+
+  <!-- Crisp Architectural "R" -->
+  <path
+    d="M15.5 44V20H25.5C30.2 20 33 22.7 33 26.2C33 29.8 30.2 32.5 25.5 32.5H16.5M24.2 32.5L32 44"
+    stroke="#f4f7fb"
+    stroke-width="4.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Sharp Celestial "V" -->
+  <path
+    d="M35 20L42.5 44L50 20"
+    stroke="url(#rv-v)"
+    stroke-width="4.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Singularity Focal Node on Upper Orbit -->
+  <circle cx="51" cy="17.5" r="2.6" fill="#7dd3fc" />
+</svg>

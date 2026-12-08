@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import http from 'node:http';
 import { createRequire } from 'node:module';
 import { _electron as electron } from 'playwright-core';
 import fs from 'node:fs';
@@ -38,8 +39,28 @@ if (!fs.existsSync(demo)) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
+// Keep the docs About screenshot deterministic and avoid GitHub API rate limits.
+const feed = http.createServer((_request, response) => {
+  response.writeHead(200, { 'Content-Type': 'application/json' });
+  response.end(
+    JSON.stringify({
+      tag_name: 'v0.1.2',
+      name: 'Jumpcut 0.1.2',
+      body: 'Creator mark, keyframe-aware cuts, and auto-hide polish.',
+      published_at: new Date().toISOString(),
+      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.1.2',
+      assets: [],
+    }),
+  );
+});
+await new Promise((resolve) => feed.listen(0, '127.0.0.1', resolve));
+
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-docs-'));
-const env = { ...process.env, JUMPCUT_USER_DATA: userData };
+const env = {
+  ...process.env,
+  JUMPCUT_USER_DATA: userData,
+  JUMPCUT_UPDATE_API: `http://127.0.0.1:${feed.address().port}/latest`,
+};
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.JUMPCUT_DEV_URL;
 
@@ -92,12 +113,13 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shots, 'settings.png') });
   await page.click('#btn-about-settings');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(450);
   await page.screenshot({ path: path.join(shots, 'about.png') });
   await page.click('#btn-done-about');
   console.log('Docs screenshots written to', shots);
 } finally {
   await app.evaluate(async ({ app }) => app.exit(0)).catch(() => {});
   await app.close().catch(() => {});
+  feed.close();
   fs.rmSync(userData, { recursive: true, force: true });
 }
