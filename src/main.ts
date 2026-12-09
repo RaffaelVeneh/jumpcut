@@ -12,6 +12,7 @@ import {
 } from './format';
 import { LATEST_RELEASE } from './changelog';
 import { Player } from './player';
+import { ResumeStore } from './resume';
 import { SettingsStore } from './settings';
 import { Timeline } from './timeline';
 import { TrimPanel } from './trim';
@@ -122,6 +123,8 @@ const ui = {
   settingRememberSpeed: byId<HTMLInputElement>('setting-remember-speed'),
   settingAutoHide: byId<HTMLInputElement>('setting-auto-hide'),
   settingAutoUpdates: byId<HTMLInputElement>('setting-auto-updates'),
+  settingResume: byId<HTMLInputElement>('setting-resume'),
+  settingAutoPlayNext: byId<HTMLInputElement>('setting-autoplay-next'),
   settingVideoFit: byId<HTMLSelectElement>('setting-video-fit'),
   resetSettings: byId<HTMLButtonElement>('btn-reset-settings'),
   saveSettings: byId<HTMLButtonElement>('btn-save-settings'),
@@ -183,11 +186,15 @@ const ui = {
 };
 
 const settings = new SettingsStore();
+const resume = new ResumeStore();
 let media: MediaInfo | null = null;
 let prepare: PrepareState | null = null;
 let playback: Playback | null = null;
 let folderQueue: FolderQueue | null = null;
 let pendingAutoplay = false;
+let autoAdvancing = false;
+let resumeAppliedFor = '';
+let lastProgressSave = 0;
 let editorMode = false;
 let playerReady = false;
 let rangeIn: number | null = null;
@@ -204,7 +211,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.3.0';
+let appVersion = '0.3.1';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -228,6 +235,7 @@ const player = new Player(ui.video, {
     ui.timeCurrent.textContent = formatTime(time);
     timeline.setTime(time);
     timeline.setBuffered(ui.video);
+    saveProgress();
   },
   onDuration(duration) {
     ui.timeTotal.textContent = formatTime(duration, false);
@@ -238,6 +246,7 @@ const player = new Player(ui.video, {
     ui.playButton.classList.toggle('is-playing', playing);
     ui.playButton.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     if (!playing) {
+      saveProgress(true);
       showControls();
     } else if (settings.get().autoHideControls) {
       hideControlsNow();
@@ -249,6 +258,7 @@ const player = new Player(ui.video, {
     ui.stagePlaceholder.hidden = true;
     timeline.setBuffered(ui.video);
     updateBigPlay();
+    applyResumePoint();
     if (pendingAutoplay) {
       pendingAutoplay = false;
       void player.play();
@@ -259,8 +269,50 @@ const player = new Player(ui.video, {
   },
   onEnded() {
     updateBigPlay();
+    if (media) {
+      resume.clear(media.path);
+      resumeAppliedFor = media.path;
+    }
+    if (
+      settings.get().autoPlayNext &&
+      !autoAdvancing &&
+      !trimPanel.isOpen &&
+      !trimPanel.isExporting &&
+      folderQueue &&
+      folderQueue.index < folderQueue.files.length - 1
+    ) {
+      autoAdvancing = true;
+      const next = folderQueue.files[folderQueue.index + 1];
+      showStagePill(`Next: ${next.name}`);
+      void openAdjacent(1, { autoplay: true });
+    }
   },
 });
+
+function saveProgress(force = false): void {
+  if (!media || !playback || !playerReady) return;
+  const now = Date.now();
+  if (!force && now - lastProgressSave < 4000) return;
+  lastProgressSave = now;
+  if (!settings.get().resumePlayback) return;
+  const duration = player.duration || media.duration;
+  resume.set(media.path, player.currentTime, duration);
+}
+
+function applyResumePoint(): void {
+  if (!media || resumeAppliedFor === media.path) return;
+  resumeAppliedFor = media.path;
+  if (!settings.get().resumePlayback) return;
+  const point = resume.get(media.path);
+  if (!point) return;
+  const duration = player.duration || media.duration;
+  if (Math.abs(point.duration - duration) > 2) {
+    resume.clear(media.path);
+    return;
+  }
+  player.seek(point.time);
+  showStagePill(`Resumed at ${formatTime(point.time, false)}`);
+}
 
 const timeline = new Timeline({
   onSeek(time, commit) {
@@ -420,10 +472,12 @@ async function openFile(filePath: string, options: { autoplay?: boolean } = {}):
   const result = await window.jumpcut.openPath(filePath);
   if (seq !== openSeq) {
     pendingAutoplay = false;
+    autoAdvancing = false;
     return;
   }
   if (!result.ok) {
     pendingAutoplay = false;
+    autoAdvancing = false;
     toast(result.error, 'error', 5200);
     return;
   }
@@ -442,14 +496,20 @@ function updateQueueUi(): void {
   ui.titleQueue.title = hasQueue ? `Video ${index + 1} of ${total} in this folder` : '';
 }
 
-async function openAdjacent(delta: number): Promise<void> {
+async function openAdjacent(
+  delta: number,
+  options: { autoplay?: boolean } = {},
+): Promise<void> {
   if (!folderQueue) return;
   const next = folderQueue.index + delta;
   if (next < 0 || next >= folderQueue.files.length) return;
-  await openFile(folderQueue.files[next].path, { autoplay: player.playing });
+  await openFile(folderQueue.files[next].path, {
+    autoplay: options.autoplay ?? player.playing,
+  });
 }
 
 function applyMedia(data: OpenData): void {
+  saveProgress(true);
   stopPrepareWatch();
   stopVisualsWatch();
   stopKeyframesWatch();
@@ -465,6 +525,9 @@ function applyMedia(data: OpenData): void {
   playback = null;
   folderQueue = data.queue ?? null;
   playerReady = false;
+  autoAdvancing = false;
+  resumeAppliedFor = '';
+  lastProgressSave = 0;
   rangeIn = null;
   rangeOut = null;
   updateQueueUi();
@@ -1150,6 +1213,8 @@ function syncSettingForm(next: Settings): void {
   ui.settingRememberSpeed.checked = next.rememberSpeed;
   ui.settingAutoHide.checked = next.autoHideControls;
   ui.settingAutoUpdates.checked = next.autoCheckUpdates;
+  ui.settingResume.checked = next.resumePlayback;
+  ui.settingAutoPlayNext.checked = next.autoPlayNext;
   if (document.activeElement !== ui.settingVideoFit) ui.settingVideoFit.value = next.videoFit;
   updatePresetStates(next);
 }
@@ -1615,7 +1680,9 @@ function renderRecents(items: RecentItem[]): void {
     name.textContent = item.folderName;
     const meta = document.createElement('span');
     meta.className = 'recent-meta';
-    meta.textContent = `${item.count} ${item.count === 1 ? 'video' : 'videos'} · ${item.name}`;
+    const point = settings.get().resumePlayback ? resume.get(item.path) : null;
+    const resumeLabel = point ? `Resume ${formatTime(point.time, false)}` : item.name;
+    meta.textContent = `${item.count} ${item.count === 1 ? 'video' : 'videos'} · ${resumeLabel}`;
     copy.append(name, meta);
 
     const remove = document.createElement('button');
@@ -1656,13 +1723,17 @@ async function goHome(): Promise<void> {
   stopKeyframesWatch();
   keyframes = [];
   if (media) void window.jumpcut.cancelPrepare(media.id);
+  saveProgress(true);
   showControls();
   closeSkipMenu();
   trimPanel.close();
   trimPanel.resetForMedia(null);
-  player.clear();
   playerReady = false;
+  playback = null;
+  player.clear();
   pendingAutoplay = false;
+  autoAdvancing = false;
+  resumeAppliedFor = '';
   media = null;
   folderQueue = null;
   updateQueueUi();
@@ -2131,6 +2202,13 @@ function bindUi(): void {
       void checkForUpdates(false);
     }
   });
+  ui.settingResume.addEventListener('change', () => {
+    settings.update({ resumePlayback: ui.settingResume.checked });
+    if (!ui.settingResume.checked && media) resume.clear(media.path);
+  });
+  ui.settingAutoPlayNext.addEventListener('change', () => {
+    settings.update({ autoPlayNext: ui.settingAutoPlayNext.checked });
+  });
   ui.settingVideoFit.addEventListener('change', () => {
     const videoFit = ui.settingVideoFit.value === 'actual' ? 'actual' : 'fit';
     settings.update({ videoFit });
@@ -2220,6 +2298,10 @@ function bindUi(): void {
   });
 
   document.addEventListener('keydown', onKeyDown);
+  window.addEventListener('beforeunload', () => saveProgress(true));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveProgress(true);
+  });
   document.addEventListener('fullscreenchange', () => {
     document.body.classList.toggle('is-fullscreen', Boolean(document.fullscreenElement));
     showControls();

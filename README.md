@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
 >
-> [All releases](../../releases) · [What’s new in 0.3.0](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.3.1](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -29,6 +29,7 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 - **Instant-ish playback.** MP4/H.264 plays directly. MKV is repackaged to MP4 with a stream copy, cached, and ready in a moment.
 - **Player first, editor when you need it.** Watch in a clean transport; press **Edit** to get Set In/Out, Loop, selection handles, and export. No project or render queue.
 - **Folder queue.** Opening one file builds a natural-sorted queue for the rest of the folder. Previous/next buttons and `PageUp`/`PageDown` move through a series without reopening folders.
+- **Resume and auto-play.** Jumpcut remembers where you stopped in each file, shows that position on folder cards, and can start the next video automatically when one ends. Both are toggles in Settings.
 - **Recents by folder.** Home resumes the last watched file in a folder and loads the whole queue for it.
 - **Fast copy or precise cut.** Fast copy keeps the video lossless and near-instant but snaps to keyframes. Precise re-encodes only the selected range and is frame-accurate.
 - **Audio doesn’t force a video re-encode.** Fast copy copies the video, converts only incompatible audio, and keeps every audio track with its language tags.

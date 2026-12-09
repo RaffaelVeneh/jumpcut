@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 — 2026-12-09
+
+**Resume playback and auto-play the next episode**
+
+- **Resume where you left off** — Jumpcut remembers the playback position per file and resumes when you reopen it. Positions stay local.
+- **Recents show the resume point** — folder cards display `Resume 12:34` when a saved position exists.
+- **Auto-play next** — when the folder queue has another video, the next one starts automatically at the end of the current one. Off switch in Settings.
+- **Settings toggles** — Resume and Auto-play next live under Settings → Playback.
+
 ## 0.3.0 — 2026-12-09
 
 **Player first: separate editor mode and folder queues**

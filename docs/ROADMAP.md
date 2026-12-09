@@ -13,10 +13,16 @@ Shipped:
 - Per-folder recents that resume the last watched episode.
 - Editor drawer with Set In, Set Out, Loop, selection handles, keyframes, and export.
 
+## 0.3.1 — Series polish
+
+Shipped:
+
+- Resume the last playback position per file, with `Resume 12:34` on folder cards.
+- Auto-play the next video in the folder queue at end-of-file.
+- Both behaviors are settings under Playback.
+
 ## 0.3.x — Player polish
 
-- Remember the last video position per folder.
-- Optional auto-play next episode at end-of-file.
 - Better folder queue handling for mixed files and trim outputs.
 - Extend recents with a small "episodes" expansion if folder cards need it.
 

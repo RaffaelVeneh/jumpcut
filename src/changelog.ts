@@ -7,6 +7,17 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.3.1',
+    date: '2026-12-09',
+    title: 'Resume playback and auto-play the next episode',
+    items: [
+      'Jumpcut remembers your playback position per file and resumes when you reopen it.',
+      'Recent folder cards show “Resume 12:34” when a saved position exists.',
+      'When a folder has another video, auto-play can advance to it when the current one ends.',
+      'Both behaviors can be turned off in Settings → Playback.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-09',
     title: 'Player first: separate editor mode and folder queues',

@@ -199,6 +199,8 @@ export interface Settings {
   speed: number;
   autoHideControls: boolean;
   autoCheckUpdates: boolean;
+  resumePlayback: boolean;
+  autoPlayNext: boolean;
   videoFit: VideoFit;
   lastExportDir: string;
 }

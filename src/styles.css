@@ -2456,6 +2456,10 @@ body.is-fullscreen #btn-fullscreen .fs-exit {
   overflow: hidden;
 }
 
+.modal.settings-modal {
+  max-height: min(96vh, 900px);
+}
+
 .shortcuts-modal {
   width: min(720px, 100%);
 }

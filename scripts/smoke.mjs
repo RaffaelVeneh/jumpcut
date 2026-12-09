@@ -267,6 +267,8 @@ try {
   await page.waitForSelector('#settings-scrim:not([hidden])');
   await page.waitForTimeout(200);
   await page.screenshot({ path: path.join(shots, '05-settings.png') });
+  assert(await page.isChecked('#setting-resume'), 'resume playback is on by default');
+  assert(await page.isChecked('#setting-autoplay-next'), 'auto-play next is on by default');
   await page.selectOption('#setting-video-fit', 'actual');
   assert(
     (await page.evaluate(() => document.querySelector('#workspace')?.dataset.videoFit)) === 'actual',
@@ -302,7 +304,7 @@ try {
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.3.0', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.3.1', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });
@@ -448,6 +450,51 @@ try {
   );
   state = await page.evaluate(() => window.__jumpcut.getState());
   assert(state.prepare?.status === 'done', 'converted result is served from cache');
+
+  // Resume position + auto-play next in the folder queue.
+  await page.evaluate((file) => window.__jumpcut.openPath(file), mp4);
+  await waitForState(
+    page,
+    () => window.__jumpcut?.getState().media?.name === 'clip.mp4' && window.__jumpcut?.getState().playerReady,
+    30_000,
+  );
+  await page.evaluate(() => {
+    const video = document.querySelector('video');
+    if (video) {
+      video.currentTime = 12;
+      video.pause();
+    }
+  });
+  await page.waitForTimeout(250);
+  await page.click('#btn-home');
+  await page.waitForSelector('#home-screen:not([hidden])');
+  await page.waitForTimeout(300);
+  assert(
+    (await page.locator('#recents-list .recent-meta').first().textContent())?.includes('Resume 00:12'),
+    'recents show the resume position',
+  );
+  await page.evaluate((file) => window.__jumpcut.openPath(file), mp4);
+  await waitForState(
+    page,
+    () => window.__jumpcut?.getState().media?.name === 'clip.mp4' && window.__jumpcut?.getState().playerReady,
+    30_000,
+  );
+  await page.waitForTimeout(300);
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(Math.abs((state.currentTime ?? 0) - 12) < 1, 'reopened video resumes at the saved position');
+
+  await page.evaluate(() => {
+    const video = document.querySelector('video');
+    if (video) video.currentTime = video.duration - 0.4;
+  });
+  await page.waitForTimeout(200);
+  await page.click('#btn-play');
+  await waitForState(
+    page,
+    () => window.__jumpcut?.getState().media?.name === 'demo.mp4' && window.__jumpcut?.getState().currentTime > 0.2,
+    15_000,
+  );
+  assert(true, 'auto-play advances and plays the next video');
 
   if (pageErrors.length) {
     console.log('Page errors:', pageErrors);

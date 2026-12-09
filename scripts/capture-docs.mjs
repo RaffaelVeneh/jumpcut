@@ -44,11 +44,11 @@ const feed = http.createServer((_request, response) => {
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(
     JSON.stringify({
-      tag_name: 'v0.3.0',
-      name: 'Jumpcut 0.3.0',
-      body: 'Player/editor modes and folder queues.',
+      tag_name: 'v0.3.1',
+      name: 'Jumpcut 0.3.1',
+      body: 'Resume playback and auto-play the next episode.',
       published_at: new Date().toISOString(),
-      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.3.0',
+      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.3.1',
       assets: [],
     }),
   );
@@ -109,6 +109,12 @@ try {
   await page.screenshot({ path: path.join(shots, 'trim.png') });
   await page.click('#btn-close-trim');
   await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    const video = document.querySelector('video');
+    video?.pause();
+    if (video) video.currentTime = 12;
+  });
+  await page.waitForTimeout(300);
 
   await page.click('#btn-home');
   await page.waitForSelector('#home-screen:not([hidden])');

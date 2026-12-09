@@ -469,6 +469,16 @@
                 <input type="checkbox" id="setting-remember-speed" />
                 <span class="switch" aria-hidden="true"></span>
               </label>
+              <label class="toggle-row" for="setting-resume">
+                <span><b>Resume where I left off</b><small>Reopen a video at its last playback position. Positions stay on this PC.</small></span>
+                <input type="checkbox" id="setting-resume" />
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="toggle-row" for="setting-autoplay-next">
+                <span><b>Auto-play next video</b><small>When the folder has another video, start it automatically when this one ends.</small></span>
+                <input type="checkbox" id="setting-autoplay-next" />
+                <span class="switch" aria-hidden="true"></span>
+              </label>
               <label class="toggle-row" for="setting-auto-hide">
                 <span><b>Auto-hide controls</b><small>While playing, hide the control panel immediately when the pointer leaves it. Move to the bottom edge to bring it back.</small></span>
                 <input type="checkbox" id="setting-auto-hide" />
@@ -597,7 +607,7 @@
             <div class="about-hero">
               <img class="about-logo" src="./icon.png" alt="" />
               <div>
-                <b>Jumpcut <span id="about-version">v0.3.0</span></b>
+                <b>Jumpcut <span id="about-version">v0.3.1</span></b>
                 <p>A local-first video player and trimmer for the five-second edit.</p>
               </div>
             </div>
@@ -608,7 +618,7 @@
 
             <div class="about-block">
               <div class="about-block-head">
-                <h3>What’s new in <span id="about-release-version">0.3.0</span></h3>
+                <h3>What’s new in <span id="about-release-version">0.3.1</span></h3>
                 <button class="text-btn" id="btn-full-changelog">Full changelog ↗</button>
               </div>
               <ul class="release-notes" id="about-release-notes"></ul>
@@ -621,7 +631,7 @@
               </div>
               <div class="about-update-row">
                 <div>
-                  <b id="about-update-version">You’re on v0.3.0</b>
+                  <b id="about-update-version">You’re on v0.3.1</b>
                   <small>Updates download the installer from GitHub Releases.</small>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="btn-check-updates">Check for updates</button>
@@ -669,7 +679,7 @@
             </button>
           </header>
           <div class="modal-body">
-            <p class="update-sub" id="update-sub">You’re on v0.3.0. A newer version is available.</p>
+            <p class="update-sub" id="update-sub">You’re on v0.3.1. A newer version is available.</p>
             <div class="update-notes" id="update-notes"></div>
             <div class="update-progress" id="update-progress-wrap" hidden>
               <div class="progress-track"><div class="progress-fill" id="update-progress"></div></div>
