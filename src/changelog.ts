@@ -7,6 +7,19 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.3.0',
+    date: '2026-12-09',
+    title: 'Player first: separate editor mode and folder queues',
+    items: [
+      'Player and Editor are now separate modes. The player has a clean transport; the editor is opened with Edit.',
+      'Play is centered, with prev/next video, the two seek jumps, and the player controls around it.',
+      'Set In, Set Out, and Loop moved into the editor drawer. The player timeline is seek-only.',
+      'Opening a video builds a natural-sorted folder queue with previous/next buttons, PageUp/PageDown shortcuts, and a position indicator.',
+      'Recents are grouped by folder now: resume the last watched file in a folder with its queue ready.',
+      'Added the editor roadmap: cut/split, merge, and speed are planned, but not in this release.',
+    ],
+  },
+  {
     version: '0.2.1',
     date: '2026-12-08',
     title: 'Full-bleed video and display scaling',

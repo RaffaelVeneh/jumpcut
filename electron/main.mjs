@@ -5,12 +5,13 @@ import { startMediaServer } from './lib/server.mjs';
 import { MediaService, pruneMediaCache, pruneVisualsCache } from './lib/media.mjs';
 import { TrimService } from './lib/trim.mjs';
 import { RecentStore } from './lib/recents.mjs';
+import { folderQueue } from './lib/folders.mjs';
 import { UpdateService } from './lib/updates.mjs';
 import { logError } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
 import { isVideoExtension, safeFileName, uniquePath } from './lib/util.mjs';
 
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 
 // Isolated profiles (tests, portable builds) must be applied before the
 // single-instance lock, otherwise they would collide with an installed copy.
@@ -285,10 +286,11 @@ function run() {
       if (!stat.isFile()) throw new Error('Not a file');
 
       if (!media || !recents) throw new Error('Jumpcut is still starting');
+      const queue = folderQueue(resolved);
       const result = await media.openAndWarm(resolved);
-      recents.add(result.media);
+      recents.add(result.media, queue);
       win?.setTitle(`${result.media.name} — Jumpcut`);
-      return { ok: true, ...result };
+      return { ok: true, queue, ...result };
     });
 
     handle('media:prepare-status', (id) => {
@@ -331,8 +333,8 @@ function run() {
       return { ok: true, items };
     });
 
-    handle('recents:remove', (filePath) => {
-      recents?.remove(filePath);
+    handle('recents:remove', (dir) => {
+      recents?.remove(dir);
       return { ok: true };
     });
 

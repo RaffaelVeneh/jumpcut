@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 — 2026-12-09
+
+**Player first: separate editor mode and folder queues**
+
+- **Player and Editor are separate modes** — the player transport is clean; Edit opens the editor drawer.
+- **Play is centered** — previous/next video, the two seek jumps, and Play sit in the middle; volume, speed, auto-hide, fullscreen, and Edit are on the right.
+- **Editor-only controls** — Set In, Set Out, Loop, selection handles, keyframes, and selection chips moved out of the player. The player timeline is seek-only.
+- **Folder queue** — opening a video natural-sorts the other videos in its folder. Previous/next buttons, `PageUp`/`PageDown`, and a `3 / 12` indicator let you move through a series without reopening folders.
+- **Per-folder recents** — home now shows folder cards that resume the last watched file and load the folder queue.
+- **Editor roadmap** — recorded the plan for a future lightweight cut/merge/speed editor; 0.3.0 only separates the modes.
+
 ## 0.2.1 — 2026-12-08
 
 **Full-bleed video and display scaling**

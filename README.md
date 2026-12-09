@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
 >
-> [All releases](../../releases) · [What’s new in 0.2.1](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.3.0](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -27,7 +27,9 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 ## What you get
 
 - **Instant-ish playback.** MP4/H.264 plays directly. MKV is repackaged to MP4 with a stream copy, cached, and ready in a moment.
-- **Trim without a project.** Drag in/out handles or press `I` and `O`, then export. No import, sequence, or render queue.
+- **Player first, editor when you need it.** Watch in a clean transport; press **Edit** to get Set In/Out, Loop, selection handles, and export. No project or render queue.
+- **Folder queue.** Opening one file builds a natural-sorted queue for the rest of the folder. Previous/next buttons and `PageUp`/`PageDown` move through a series without reopening folders.
+- **Recents by folder.** Home resumes the last watched file in a folder and loads the whole queue for it.
 - **Fast copy or precise cut.** Fast copy keeps the video lossless and near-instant but snaps to keyframes. Precise re-encodes only the selected range and is frame-accurate.
 - **Audio doesn’t force a video re-encode.** Fast copy copies the video, converts only incompatible audio, and keeps every audio track with its language tags.
 - **Quick jump that fits you.** The ← and → keys use separate amounts you choose — 5s back and 15s forward, 3s/10s, whatever. Defaults are **5s / 15s**.
@@ -35,7 +37,7 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 - **Auto-hide controls.** While playing, the deck disappears immediately when your pointer leaves it and comes back when you move to the bottom edge. Pausing brings it back. On by default; toggle it in the deck or Settings.
 - **Keyframe-aware fast cuts.** Cyan markers show where fast copy will actually start. Jumpcut warns when the cut begins before your in point and can snap the in point to that keyframe.
 - **Edge-to-edge video with two display modes.** Fit to window (default) scales even small videos up to the available space; Actual size keeps native pixels. The video has no rounded corners or stage padding.
-- **A real player too.** Timeline with thumbnails and waveform, playback speed, volume, frame stepping, fullscreen, selection looping, and recent files.
+- **A real player too.** Timeline with thumbnails and waveform, playback speed, volume, frame stepping, fullscreen, selection looping in the editor, and a folder queue.
 - **MKV without pain.** H.264/H.265 MKV is remuxed to MP4; VP9/AV1 is remuxed to WebM. Cached for the next open.
 - **One-time conversion** for codecs the built-in player can’t decode (FFV1, ProRes, etc.). The H.264 copy is cached.
 - **Built-in updates.** Jumpcut checks GitHub Releases, then lets you update now, remind you later, or skip that version. Repair / reinstall is in About.
@@ -43,9 +45,9 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 
 ## Screens
 
-| Home | Trim & export |
+| Home | Editor |
 | --- | --- |
-| ![Jumpcut home screen](docs/screenshots/home.png) | ![Trim and export drawer](docs/screenshots/trim.png) |
+| ![Jumpcut home screen](docs/screenshots/home.png) | ![Jumpcut editor drawer](docs/screenshots/trim.png) |
 
 ![Selection on the timeline](docs/screenshots/selection.png)
 
@@ -84,9 +86,10 @@ Exports never overwrite an existing file, even if another process creates that n
 | `Shift` + `←` / `→` | Nudge 1 second |
 | `J` / `L` | Jump back / forward |
 | `,` / `.` | Previous / next frame |
-| `I` / `O` | Set in / out point |
-| `R` | Loop the selection |
-| `E` | Open trim & export |
+| `I` / `O` | Set in / out point (opens Editor) |
+| `R` | Loop the selection (Editor) |
+| `E` | Toggle Editor |
+| `PageUp` / `PageDown` | Previous / next video in the folder |
 | `F` | Fullscreen |
 | `M` | Mute |
 | `+` / `−` | Speed up / slow down |
@@ -94,7 +97,7 @@ Exports never overwrite an existing file, even if another process creates that n
 | `Ctrl` + `O` | Open a video |
 | `?` | Show all shortcuts |
 
-Arrow-key amounts live in **Settings → Quick jump**, or right-click either skip button.
+Arrow-key amounts live in **Settings → Quick jump**, or right-click either skip button. **Edit** opens the editor; **Esc** returns to the player. The player transport has no Set In/Out or Loop controls.
 
 ## Updates & repair
 
@@ -137,6 +140,10 @@ Automatic checks can be disabled in **Settings → Playback → Check for update
 ## License
 
 Jumpcut is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE). Bundled FFmpeg/FFprobe binaries are GPL builds; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Roadmap
+
+The player/editor split is intentional. See [docs/ROADMAP.md](docs/ROADMAP.md) for the folder-queue polish, subtitles/audio tracks, and the planned lightweight cut/merge/speed editor.
 
 ## For developers
 

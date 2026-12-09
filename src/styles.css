@@ -228,6 +228,17 @@ kbd {
   white-space: nowrap;
 }
 
+.title-queue {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  color: #8b8e99;
+  white-space: nowrap;
+}
+
 .titlebar-actions {
   display: flex;
   align-items: center;
@@ -1203,6 +1214,14 @@ kbd {
   padding-bottom: 0;
 }
 
+/* Editing furniture belongs to the Editor mode only. */
+.workspace:not(.is-editor) .trim-summary,
+.workspace:not(.is-editor) .tl-keyframes,
+.workspace:not(.is-editor) .tl-dim,
+.workspace:not(.is-editor) .tl-range {
+  display: none !important;
+}
+
 .deck-reveal {
   position: absolute;
   left: 0;
@@ -1668,6 +1687,38 @@ kbd {
   display: block;
 }
 
+.file-nav-btn {
+  width: 30px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #7f828d;
+  background: transparent;
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.file-nav-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.file-nav-btn:hover:not(:disabled) {
+  color: #dedee4;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.file-nav-btn:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
 .skip-btn {
   height: 34px;
   padding: 0 8px;
@@ -1851,7 +1902,8 @@ body.is-fullscreen #btn-fullscreen .fs-exit {
   display: block;
 }
 
-.btn-export {
+.btn-export,
+.btn-edit {
   height: 34px;
   margin-left: 4px;
   padding: 0 14px;
@@ -1859,7 +1911,8 @@ body.is-fullscreen #btn-fullscreen .fs-exit {
   border-radius: 7px;
 }
 
-.btn-export .ico {
+.btn-export .ico,
+.btn-edit .ico {
   width: 15px;
   height: 15px;
 }
@@ -1874,10 +1927,8 @@ body.is-fullscreen #btn-fullscreen .fs-exit {
   transition: padding-right 0.32s var(--ease);
 }
 
-@media (min-width: 1400px) {
-  .app.drawer-open .main {
-    padding-right: 398px;
-  }
+.app.drawer-open .main {
+  padding-right: 398px;
 }
 
 .trim-drawer {
@@ -1981,6 +2032,12 @@ body.is-fullscreen #btn-fullscreen .fs-exit {
 
 .trim-quick .text-btn {
   margin-left: auto;
+}
+
+.loop-action[aria-pressed="true"] {
+  color: var(--accent-bright);
+  background: var(--accent-dim);
+  border-color: var(--accent-line);
 }
 
 .hint {
@@ -3369,6 +3426,9 @@ body.is-fullscreen .drawer-scrim {
 /* ── Responsive ────────────────────────────────────────────── */
 
 @media (max-width: 1220px) {
+  .workspace.is-editor .transport-center .file-nav-btn {
+    display: none;
+  }
   .hero-copy h1 {
     font-size: clamp(46px, 5vw, 62px);
   }
@@ -3390,9 +3450,6 @@ body.is-fullscreen .drawer-scrim {
 }
 
 @media (max-width: 1080px) {
-  .transport-center .loop-action {
-    display: none;
-  }
   .timecode {
     font-size: 11px;
   }

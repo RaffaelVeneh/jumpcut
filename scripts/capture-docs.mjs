@@ -44,11 +44,11 @@ const feed = http.createServer((_request, response) => {
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(
     JSON.stringify({
-      tag_name: 'v0.2.1',
-      name: 'Jumpcut 0.2.1',
-      body: 'Full-bleed video and display scaling.',
+      tag_name: 'v0.3.0',
+      name: 'Jumpcut 0.3.0',
+      body: 'Player/editor modes and folder queues.',
       published_at: new Date().toISOString(),
-      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.2.1',
+      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.3.0',
       assets: [],
     }),
   );
@@ -92,13 +92,19 @@ try {
   await page.click('#btn-play');
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(shots, 'workspace.png') });
+  await page.evaluate(() => {
+    const video = document.querySelector('video');
+    video?.pause();
+    if (video) video.currentTime = 7.4;
+  });
+  await page.waitForTimeout(250);
 
+  await page.click('#btn-edit');
+  await page.waitForSelector('#trim-drawer.is-open');
+  await page.waitForTimeout(450);
   await page.evaluate(() => window.__jumpcut?.setRange(4.6, 12.4));
   await page.waitForTimeout(350);
-  await page.screenshot({ path: path.join(shots, 'selection.png') });
-
-  await page.click('#btn-export');
-  await page.waitForSelector('#trim-drawer.is-open');
+  await page.locator('#deck').screenshot({ path: path.join(shots, 'selection.png') });
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(shots, 'trim.png') });
   await page.click('#btn-close-trim');

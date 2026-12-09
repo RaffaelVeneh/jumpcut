@@ -51,10 +51,22 @@ export interface PrepareState {
   needsConsent: boolean;
 }
 
+export interface QueueFile {
+  path: string;
+  name: string;
+}
+
+export interface FolderQueue {
+  dir: string;
+  files: QueueFile[];
+  index: number;
+}
+
 export interface OpenData {
   media: MediaInfo;
   playback: Playback | null;
   prepare: PrepareState | null;
+  queue?: FolderQueue | null;
 }
 
 export interface Visuals {
@@ -83,6 +95,9 @@ export interface TrimJob {
 }
 
 export interface RecentItem {
+  dir: string;
+  folderName: string;
+  count: number;
   path: string;
   name: string;
   id: string;
@@ -144,7 +159,7 @@ export interface JumpcutApi {
   visuals(id: string): Promise<ApiResult<Visuals>>;
   keyframes(id: string): Promise<ApiResult<Keyframes>>;
   recents(): Promise<ApiResult<{ items: RecentItem[] }>>;
-  removeRecent(filePath: string): Promise<ApiResult<Record<string, never>>>;
+  removeRecent(dir: string): Promise<ApiResult<Record<string, never>>>;
   clearRecents(): Promise<ApiResult<Record<string, never>>>;
   suggestOutput(request: {
     mediaId: string;

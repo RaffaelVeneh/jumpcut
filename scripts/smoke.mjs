@@ -87,6 +87,12 @@ try {
     (await page.evaluate(() => document.querySelector('#workspace')?.dataset.videoFit)) === 'fit',
     'video defaults to fit-to-window',
   );
+  assert(state.queueLength >= 3, 'sibling videos form a folder queue');
+  assert(state.queueIndex >= 0, 'the current video has a queue position');
+  assert(!(await page.locator('#title-queue').isHidden()), 'queue position is visible');
+  assert(await page.locator('#btn-next-file').isEnabled(), 'next-video button is enabled');
+  assert((await page.locator('#edit-label').textContent()) === 'Edit', 'player mode shows Edit');
+  assert((await page.locator('#btn-set-in').count()) === 0, 'player mode has no Set in control');
 
   await page
     .waitForFunction(() => document.querySelectorAll('#tl-strip img.is-loaded').length >= 12, undefined, {
@@ -95,6 +101,7 @@ try {
     .catch(() => {});
 
   // Auto-hide only applies while playing. Paused controls stay visible.
+  await page.waitForFunction(() => document.querySelector('video')?.paused === true);
   await page.mouse.move(720, 400);
   await page.waitForTimeout(1200);
   state = await page.evaluate(() => window.__jumpcut.getState());
@@ -160,19 +167,29 @@ try {
   assert((state.currentTime ?? 0) > 0.4, 'playback advances');
   await page.click('#btn-play');
 
-  // Set a trim range around 5.5s → 10.5s using the keyboard and transport.
+  // Editor mode: edit furniture lives in the drawer, not the player transport.
+  await page.click('#btn-edit');
+  await page.waitForSelector('#trim-drawer.is-open');
+  assert(
+    await page.evaluate(() => document.querySelector('#workspace')?.classList.contains('is-editor')),
+    'Edit opens editor mode',
+  );
+  assert((await page.locator('#edit-label').textContent()) === 'Done', 'Edit becomes Done in editor mode');
+  assert(!(await page.locator('#btn-loop').isHidden()), 'Loop is available in editor mode');
+
+  // Set a trim range around 5.5s → 10.5s using the editor controls.
   await page.evaluate(() => {
     const video = document.querySelector('video');
     if (video) video.currentTime = 5.5;
   });
   await page.waitForTimeout(350);
-  await page.click('#btn-set-in');
+  await page.click('#drawer-set-in');
   await page.evaluate(() => {
     const video = document.querySelector('video');
     if (video) video.currentTime = 10.5;
   });
   await page.waitForTimeout(350);
-  await page.click('#btn-set-out');
+  await page.click('#drawer-set-out');
   await page.waitForTimeout(250);
   state = await page.evaluate(() => window.__jumpcut.getState());
   assert(state.inPoint != null && state.outPoint != null, 'in/out points are set');
@@ -182,8 +199,6 @@ try {
   assert((await page.locator('#tl-keyframes .tl-keyframe').count()) > 0, 'keyframe markers render');
   await page.screenshot({ path: path.join(shots, '02-selection.png') });
 
-  await page.click('#btn-export');
-  await page.waitForSelector('#trim-drawer.is-open');
   await page.waitForTimeout(450);
   assert(!(await page.locator('#keyframe-note').isHidden()), 'fast-copy keyframe warning is shown');
   await page.screenshot({ path: path.join(shots, '03-trim-panel.png') });
@@ -231,7 +246,11 @@ try {
   await page.click('#mode-precise-label');
   await page.click('#btn-close-trim');
   await page.waitForTimeout(200);
-  await page.click('#btn-export');
+  assert(
+    !(await page.evaluate(() => document.querySelector('#workspace')?.classList.contains('is-editor'))),
+    'closing the drawer returns to player mode',
+  );
+  await page.click('#btn-edit');
   const precisePath = path.join(outDir, 'precise-cut.mp4');
   await page.fill('#output-path', precisePath);
   await page.click('#btn-start-export');
@@ -276,12 +295,14 @@ try {
   await page.click('#btn-home');
   await page.waitForSelector('#home-screen:not([hidden])');
   await page.waitForTimeout(300);
-  assert(!(await page.locator('#recents-section').isHidden()), 'recent files are listed');
+  assert(!(await page.locator('#recents-section').isHidden()), 'recent folders are listed');
+  assert((await page.locator('#recents-list .recent-folder').count()) > 0, 'recents are grouped by folder');
+  assert((await page.locator('#recents-list .recent-meta').first().textContent())?.includes('videos'), 'folder cards show a video count');
   await page.screenshot({ path: path.join(shots, '06-home.png') });
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.2.1', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.3.0', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });
@@ -326,7 +347,7 @@ try {
 
   // Fast copy directly from the Matroska source.
   await page.evaluate(() => window.__jumpcut.setRange(3, 6));
-  await page.click('#btn-export');
+  await page.click('#btn-edit');
   await page.waitForSelector('#trim-drawer.is-open');
   const mkvCut = path.join(outDir, 'mkv-cut.mp4');
   await page.fill('#output-path', mkvCut);
@@ -386,12 +407,14 @@ try {
     30_000,
   );
 
-  // Selection looping.
+  // Selection looping lives in the editor.
   await page.evaluate(() => {
     window.__jumpcut.setRange(2, 3);
     const video = document.querySelector('video');
     if (video) video.currentTime = 2.5;
   });
+  await page.click('#btn-edit');
+  await page.waitForSelector('#trim-drawer.is-open');
   await page.click('#btn-loop');
   await page.click('#btn-play');
   await page.waitForTimeout(1300);
@@ -399,6 +422,7 @@ try {
   assert((state.currentTime ?? 0) >= 2 && (state.currentTime ?? 0) < 3.2, 'selection loop wraps at the out point');
   await page.click('#btn-play');
   await page.click('#btn-loop');
+  await page.click('#btn-close-trim');
 
   // Fullscreen uses the HTML Fullscreen API so the whole layout can adapt.
   await page.click('#btn-fullscreen');

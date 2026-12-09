@@ -25,14 +25,16 @@ npm run test:update
 ```
 
 `test:unit` is the fast, Electron-free suite for export planning, audio-track
-selection, container policy, and the no-overwrite commit. It runs real ffmpeg
-exports against generated fixtures and is part of CI. `test:smoke` and
-`test:update` launch Electron and are run locally.
+selection, container policy, the no-overwrite commit, natural folder sorting,
+and folder-level recents migration. It runs real ffmpeg exports against
+generated fixtures and is part of CI. `test:smoke` and `test:update` launch
+Electron and are run locally.
 
 The smoke test launches Electron with Playwright and writes screenshots to
 `screenshots/` (gitignored). It covers direct MP4 playback, configurable jumps,
-auto-hide, the skip-button context menu, About, fast and precise trims, MKV
-remuxing, and the FFV1 conversion path.
+auto-hide, the player/editor split, folder queues, folder recents, the
+skip-button context menu, About, fast and precise trims, MKV remuxing, and the
+FFV1 conversion path.
 
 `test:update` points the app at a local mock GitHub release feed and verifies
 the update prompt, remind-later, about status, manual check, and skip-version
@@ -74,6 +76,11 @@ in `test-media/` if needed.
 - `plan.mjs` decides between **direct**, **remux**, **remux-audio**, and
   **transcode**. Direct playback sends the original file; remux copies the
   compressed streams; only transcode decodes the video.
+- `folders.mjs` builds the natural-sorted sibling queue. `recents.mjs` keeps
+  one folder entry per directory and resumes its last watched file.
+- Player mode and Editor mode share the same transport. The editor is the trim
+  drawer; player-only chrome hides its selection handles, keyframes, and range
+  controls.
 - Prepared files are cached under `%APPDATA%\Jumpcut\cache\media` by
   `path + size + mtime`.
 - Thumbnails and waveform are generated in the background into

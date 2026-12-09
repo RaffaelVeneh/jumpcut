@@ -1,0 +1,52 @@
+# Jumpcut roadmap
+
+Jumpcut is a **player first**, with a small edit mode for the five-second task.
+It is not trying to become an NLE. Every feature should preserve that split.
+
+## 0.3.0 — Player first
+
+Shipped:
+
+- Separate Player and Editor modes.
+- Center transport with previous/next video and the two seek jumps.
+- Folder queue with natural sorting, `PageUp` / `PageDown`, and a queue position.
+- Per-folder recents that resume the last watched episode.
+- Editor drawer with Set In, Set Out, Loop, selection handles, keyframes, and export.
+
+## 0.3.x — Player polish
+
+- Remember the last video position per folder.
+- Optional auto-play next episode at end-of-file.
+- Better folder queue handling for mixed files and trim outputs.
+- Extend recents with a small "episodes" expansion if folder cards need it.
+
+## 0.4.0 — Tracks
+
+Player capabilities:
+
+- Sidecar `.srt` / `.vtt` subtitles and embedded text tracks.
+- Subtitle size/background/sync offset.
+- Audio track picker with a track-aware prepare cache.
+- Subtitles remain player-only for now.
+
+## 0.5.0 — Editor MVP
+
+Keep it projectless and fast:
+
+- Cut / split at the playhead.
+- Merge multiple clips.
+- Speed changes.
+- Simple audio handling.
+- Export without a project timeline or render queue.
+
+The full editor stays a separate mode. The current trim drawer is the seed; it
+can grow into a lightweight editing surface without changing the player.
+
+## Later
+
+- Timeline zoom and scrolling for long videos.
+- Batch export and a queue.
+- Hardware-accelerated precise encoding.
+- HDR / 10-bit handling.
+- Code signing when a certificate is available.
+- Installer size work only if it can be done without codec regressions.

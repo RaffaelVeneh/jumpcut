@@ -19,6 +19,7 @@ import { toast } from './toast';
 import type {
   MediaInfo,
   OpenData,
+  FolderQueue,
   Playback,
   PrepareState,
   RecentItem,
@@ -92,18 +93,20 @@ const ui = {
   playButton: byId<HTMLButtonElement>('btn-play'),
   skipBack: byId<HTMLButtonElement>('btn-skip-back'),
   skipForward: byId<HTMLButtonElement>('btn-skip-fwd'),
+  prevFile: byId<HTMLButtonElement>('btn-prev-file'),
+  nextFile: byId<HTMLButtonElement>('btn-next-file'),
+  titleQueue: byId('title-queue'),
   skipBackLabel: byId('skip-back-label'),
   skipForwardLabel: byId('skip-fwd-label'),
   timeCurrent: byId('time-current'),
   timeTotal: byId('time-total'),
-  setIn: byId<HTMLButtonElement>('btn-set-in'),
-  setOut: byId<HTMLButtonElement>('btn-set-out'),
   loopButton: byId<HTMLButtonElement>('btn-loop'),
   muteButton: byId<HTMLButtonElement>('btn-mute'),
   volume: byId<HTMLInputElement>('volume'),
   speedButton: byId<HTMLButtonElement>('btn-speed'),
   fullscreenButton: byId<HTMLButtonElement>('btn-fullscreen'),
-  exportButton: byId<HTMLButtonElement>('btn-export'),
+  editButton: byId<HTMLButtonElement>('btn-edit'),
+  editLabel: byId('edit-label'),
   transportRight: document.querySelector<HTMLElement>('.transport-right')!,
   deck: byId('deck'),
   deckReveal: byId('deck-reveal'),
@@ -183,6 +186,9 @@ const settings = new SettingsStore();
 let media: MediaInfo | null = null;
 let prepare: PrepareState | null = null;
 let playback: Playback | null = null;
+let folderQueue: FolderQueue | null = null;
+let pendingAutoplay = false;
+let editorMode = false;
 let playerReady = false;
 let rangeIn: number | null = null;
 let rangeOut: number | null = null;
@@ -198,7 +204,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.2.1';
+let appVersion = '0.3.0';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -243,6 +249,10 @@ const player = new Player(ui.video, {
     ui.stagePlaceholder.hidden = true;
     timeline.setBuffered(ui.video);
     updateBigPlay();
+    if (pendingAutoplay) {
+      pendingAutoplay = false;
+      void player.play();
+    }
   },
   onError(message) {
     handlePlaybackError(message);
@@ -282,8 +292,10 @@ const trimPanel = new TrimPanel({
   onOpen: () => {
     closeSpeedMenu();
     showControls();
+    setEditorMode(true);
   },
   onClose: () => {
+    setEditorMode(false);
     scheduleControlsHide(900);
   },
 });
@@ -354,6 +366,9 @@ async function init(): Promise<void> {
       inPoint: rangeIn,
       outPoint: rangeOut,
       controlsHidden,
+      editorMode,
+      queueLength: folderQueue?.files.length ?? 0,
+      queueIndex: folderQueue?.index ?? -1,
       keyframeCount: keyframes.length,
       updatePromptOpen: !ui.updateScrim.hidden,
       updateVersion: updateInfo?.version ?? null,
@@ -393,7 +408,7 @@ async function openDialog(): Promise<void> {
   if (result.path) await openFile(result.path);
 }
 
-async function openFile(filePath: string): Promise<void> {
+async function openFile(filePath: string, options: { autoplay?: boolean } = {}): Promise<void> {
   if (!filePath || typeof window.jumpcut === 'undefined') return;
   if (trimPanel.isExporting) {
     const proceed = window.confirm('An export is running. Opening another video will cancel it. Continue?');
@@ -401,14 +416,37 @@ async function openFile(filePath: string): Promise<void> {
   }
 
   const seq = ++openSeq;
+  pendingAutoplay = Boolean(options.autoplay);
   const result = await window.jumpcut.openPath(filePath);
-  if (seq !== openSeq) return;
+  if (seq !== openSeq) {
+    pendingAutoplay = false;
+    return;
+  }
   if (!result.ok) {
+    pendingAutoplay = false;
     toast(result.error, 'error', 5200);
     return;
   }
   applyMedia(result);
   void refreshRecents();
+}
+
+function updateQueueUi(): void {
+  const total = folderQueue?.files.length ?? 0;
+  const index = folderQueue?.index ?? 0;
+  const hasQueue = total > 1;
+  ui.prevFile.disabled = !folderQueue || index <= 0;
+  ui.nextFile.disabled = !folderQueue || index >= total - 1;
+  ui.titleQueue.hidden = !hasQueue;
+  ui.titleQueue.textContent = hasQueue ? `${index + 1} / ${total}` : '';
+  ui.titleQueue.title = hasQueue ? `Video ${index + 1} of ${total} in this folder` : '';
+}
+
+async function openAdjacent(delta: number): Promise<void> {
+  if (!folderQueue) return;
+  const next = folderQueue.index + delta;
+  if (next < 0 || next >= folderQueue.files.length) return;
+  await openFile(folderQueue.files[next].path, { autoplay: player.playing });
 }
 
 function applyMedia(data: OpenData): void {
@@ -425,9 +463,11 @@ function applyMedia(data: OpenData): void {
   media = data.media;
   prepare = data.prepare;
   playback = null;
+  folderQueue = data.queue ?? null;
   playerReady = false;
   rangeIn = null;
   rangeOut = null;
+  updateQueueUi();
 
   player.clear();
   player.fps = media.fps;
@@ -764,10 +804,40 @@ function syncTrimUI(): void {
     ui.chipLen.querySelector('b')!.textContent = formatPrecise(rangeOut! - rangeIn!);
   }
 
-  const loop = settings.get().loopSelection;
-  ui.loopButton.setAttribute('aria-pressed', String(loop));
-  player.setLoop(loop, hasBoth ? rangeIn : null, hasBoth ? rangeOut : null);
+  applyLoopState();
   trimPanel.setRange(rangeIn, rangeOut);
+}
+
+function applyLoopState(): void {
+  const hasBoth = rangeIn != null && rangeOut != null && rangeOut > rangeIn;
+  const active = settings.get().loopSelection && editorMode;
+  ui.loopButton.setAttribute('aria-pressed', String(active));
+  player.setLoop(active, hasBoth ? rangeIn : null, hasBoth ? rangeOut : null);
+}
+
+function setEditorMode(active: boolean): void {
+  editorMode = active;
+  ui.workspace.classList.toggle('is-editor', active);
+  ui.editButton.setAttribute('aria-pressed', String(active));
+  ui.editLabel.textContent = active ? 'Done' : 'Edit';
+  applyLoopState();
+}
+
+function openEditor(): void {
+  if (!media) {
+    toast('Open a video first.');
+    return;
+  }
+  if (!trimPanel.isOpen) trimPanel.open();
+}
+
+function closeEditor(): void {
+  if (trimPanel.isOpen) trimPanel.close();
+}
+
+function toggleEditor(): void {
+  if (trimPanel.isOpen) closeEditor();
+  else openEditor();
 }
 
 /* ── Playback / transport ───────────────────────────────────── */
@@ -1052,12 +1122,7 @@ function applySettingsToUi(next: Settings): void {
   ui.skipBack.setAttribute('aria-label', `Jump back ${skipLabel(next.skipBack)} seconds`);
   ui.skipForward.setAttribute('aria-label', `Jump forward ${skipLabel(next.skipForward)} seconds`);
 
-  ui.loopButton.setAttribute('aria-pressed', String(next.loopSelection));
-  player.setLoop(
-    next.loopSelection,
-    rangeOut != null && rangeIn != null ? rangeIn : null,
-    rangeOut != null && rangeIn != null ? rangeOut : null,
-  );
+  applyLoopState();
   ui.autoHideButton.setAttribute('aria-pressed', String(next.autoHideControls));
   ui.autoHideButton.title = `Auto-hide controls: ${next.autoHideControls ? 'on' : 'off'}`;
   ui.autoHideButton.setAttribute(
@@ -1523,11 +1588,11 @@ function renderRecents(items: RecentItem[]): void {
   ui.recentsSection.hidden = items.length === 0;
   for (const item of items) {
     const card = document.createElement('div');
-    card.className = 'recent-card';
+    card.className = 'recent-card recent-folder';
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
-    card.setAttribute('aria-label', `Open ${item.name}`);
-    card.title = item.path;
+    card.setAttribute('aria-label', `Resume ${item.folderName}`);
+    card.title = item.dir;
 
     const thumb = document.createElement('div');
     thumb.className = 'recent-thumb';
@@ -1547,21 +1612,21 @@ function renderRecents(items: RecentItem[]): void {
     copy.className = 'recent-copy';
     const name = document.createElement('span');
     name.className = 'recent-name';
-    name.textContent = item.name;
+    name.textContent = item.folderName;
     const meta = document.createElement('span');
     meta.className = 'recent-meta';
-    meta.textContent = `${formatDurationShort(item.duration)} · ${formatResolution(item.width, item.height)} · ${formatBytes(item.size)}`;
+    meta.textContent = `${item.count} ${item.count === 1 ? 'video' : 'videos'} · ${item.name}`;
     copy.append(name, meta);
 
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'recent-remove';
-    remove.setAttribute('aria-label', `Remove ${item.name} from recents`);
+    remove.setAttribute('aria-label', `Remove ${item.folderName} from recents`);
     remove.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>';
     remove.addEventListener('click', async (event) => {
       event.stopPropagation();
-      const result = await window.jumpcut.removeRecent(item.path);
+      const result = await window.jumpcut.removeRecent(item.dir);
       if (!result.ok) toast(result.error, 'error');
       await refreshRecents();
     });
@@ -1597,7 +1662,10 @@ async function goHome(): Promise<void> {
   trimPanel.resetForMedia(null);
   player.clear();
   playerReady = false;
+  pendingAutoplay = false;
   media = null;
+  folderQueue = null;
+  updateQueueUi();
   prepare = null;
   playback = null;
   rangeIn = null;
@@ -1825,25 +1893,36 @@ function onKeyDown(event: KeyboardEvent): void {
       event.preventDefault();
       stepFrame(1);
       break;
+    case 'PageUp':
+      event.preventDefault();
+      void openAdjacent(-1);
+      break;
+    case 'PageDown':
+      event.preventDefault();
+      void openAdjacent(1);
+      break;
     case 'i':
     case 'I':
       event.preventDefault();
+      openEditor();
       setInAt(player.currentTime);
       break;
     case 'o':
     case 'O':
       event.preventDefault();
+      openEditor();
       setOutAt(player.currentTime);
       break;
     case 'r':
     case 'R':
       event.preventDefault();
+      openEditor();
       toggleLoop();
       break;
     case 'e':
     case 'E':
       event.preventDefault();
-      trimPanel.open();
+      toggleEditor();
       break;
     case 'f':
     case 'F':
@@ -1975,11 +2054,11 @@ function bindUi(): void {
     });
   }
   ui.autoHideButton.addEventListener('click', () => toggleAutoHide());
-  ui.setIn.addEventListener('click', () => setInAt(player.currentTime));
-  ui.setOut.addEventListener('click', () => setOutAt(player.currentTime));
   ui.loopButton.addEventListener('click', () => toggleLoop());
   ui.clearTrim.addEventListener('click', () => clearRange());
-  ui.exportButton.addEventListener('click', () => trimPanel.open());
+  ui.editButton.addEventListener('click', () => toggleEditor());
+  ui.prevFile.addEventListener('click', () => void openAdjacent(-1));
+  ui.nextFile.addEventListener('click', () => void openAdjacent(1));
   ui.muteButton.addEventListener('click', () => toggleMute());
   ui.volume.addEventListener('input', () => {
     const volume = clamp(Number(ui.volume.value), 0, 1);
@@ -2134,7 +2213,7 @@ function bindUi(): void {
   }
 
   ui.clearRecents.addEventListener('click', async () => {
-    if (!window.confirm('Clear the recent videos list?')) return;
+    if (!window.confirm('Clear the recent folder list?')) return;
     const result = await window.jumpcut.clearRecents();
     if (!result.ok) toast(result.error, 'error');
     await refreshRecents();
