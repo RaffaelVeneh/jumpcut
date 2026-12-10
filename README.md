@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
 >
-> [All releases](../../releases) · [What’s new in 0.3.1](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.3.2](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -104,7 +104,7 @@ Arrow-key amounts live in **Settings → Quick jump**, or right-click either ski
 
 Jumpcut checks the public GitHub Releases feed shortly after launch. When a newer version exists, it asks:
 
-- **Update now** — downloads the installer, closes Jumpcut, and runs setup.
+- **Update now** — downloads the installer, asks Windows for approval, closes Jumpcut, and runs setup. If approval is canceled, Jumpcut stays open and shows the error.
 - **Remind me later** — suppresses the prompt for 24 hours.
 - **Skip this version** — won’t ask about that release again.
 

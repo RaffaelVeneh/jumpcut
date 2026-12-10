@@ -304,7 +304,7 @@ try {
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.3.1', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.3.2', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });

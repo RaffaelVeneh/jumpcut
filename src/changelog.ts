@@ -7,6 +7,16 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.3.2',
+    date: '2026-12-10',
+    title: 'Fix the in-app updater launching the installer',
+    items: [
+      'The updater now launches the per-machine installer through an elevated Windows prompt instead of failing with EACCES.',
+      'The app stays open if the Windows approval prompt is canceled, so the error can be shown and retried.',
+      'Existing 0.3.0/0.3.1 builds need this installer manually once; in-app update works from 0.3.2 onward.',
+    ],
+  },
+  {
     version: '0.3.1',
     date: '2026-12-09',
     title: 'Resume playback and auto-play the next episode',

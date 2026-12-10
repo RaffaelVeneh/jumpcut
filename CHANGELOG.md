@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2 — 2026-12-10
+
+**Fix the in-app updater launching the installer**
+
+- **Root cause:** the per-machine NSIS installer requires elevation. `spawn()` cannot cross the UAC boundary on Windows, so it failed with `EACCES` after the download reached 100%.
+- The updater now starts the installer through PowerShell's `Start-Process -Verb RunAs`, which shows the normal Windows approval prompt.
+- The app stays open if approval is canceled, shows the error, and keeps the downloaded installer for a retry.
+- **Manual once:** 0.3.0 and 0.3.1 have the broken launcher. Install 0.3.2 manually once; in-app updates work from 0.3.2 onward.
+
 ## 0.3.1 — 2026-12-09
 
 **Resume playback and auto-play the next episode**

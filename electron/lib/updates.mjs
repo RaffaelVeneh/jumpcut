@@ -30,6 +30,66 @@ export function compareVersions(a, b) {
   return 0;
 }
 
+/**
+ * A per-machine NSIS installer requires elevation. Node's spawn() cannot cross
+ * that boundary directly (Windows reports ERROR_ELEVATION_REQUIRED as EACCES),
+ * so hand the installer to ShellExecute through PowerShell's `runas` verb.
+ *
+ * Start-Process returns only after the UAC prompt is accepted and the installer
+ * process exists; a cancelled prompt exits PowerShell with an error so the app
+ * can stay open and explain what happened.
+ */
+function launchElevatedInstaller(installerPath) {
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawn(
+        'powershell.exe',
+        [
+          '-NoLogo',
+          '-NoProfile',
+          '-NonInteractive',
+          '-WindowStyle', 'Hidden',
+          '-Command',
+          'Start-Process -FilePath $env:JUMPCUT_UPDATE_INSTALLER -Verb RunAs',
+        ],
+        {
+          windowsHide: true,
+          stdio: ['ignore', 'ignore', 'pipe'],
+          env: { ...process.env, JUMPCUT_UPDATE_INSTALLER: installerPath },
+        },
+      );
+    } catch (error) {
+      reject(error);
+      return;
+    }
+
+    let stderr = '';
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+      if (stderr.length > 16_000) stderr = stderr.slice(-8_000);
+    });
+    child.on('error', (error) => reject(error));
+    child.on('close', (code) => {
+      if (code === 0) {
+        resolve();
+        return;
+      }
+      const lines = stderr
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const startLine = lines.find((line) => /^Start-Process\s*:/i.test(line));
+      const detail =
+        (startLine ? startLine.replace(/^Start-Process\s*:\s*/i, '') : '') ||
+        lines.find((line) => /cannot|error|denied|cancel(l)?ed/i.test(line)) ||
+        lines.at(-1);
+      reject(new Error(detail || 'The installer could not be started.'));
+    });
+  });
+}
+
 function chooseAsset(assets = []) {
   return (
     assets.find((asset) => asset.name === 'Jumpcut-Setup.exe') ??
@@ -45,6 +105,7 @@ export class UpdateService {
     this.state = readJson(this.statePath, {});
     this.release = null;
     this.downloading = false;
+    this.installing = false;
     this.pendingInstaller = null;
   }
 
@@ -214,19 +275,26 @@ export class UpdateService {
     }
   }
 
-  install() {
+  async install() {
     if (!this.pendingInstaller) throw new Error('No update has been downloaded yet.');
     if (!fs.existsSync(this.pendingInstaller.path)) {
       throw new Error('The downloaded installer is missing.');
     }
+    if (this.installing) throw new Error('The installer is already starting.');
 
+    this.installing = true;
     this.sendProgress({ phase: 'install', percent: 100, received: 0, total: 0 });
-    const child = spawn(this.pendingInstaller.path, [], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: false,
-    });
-    child.unref();
+
+    try {
+      await launchElevatedInstaller(this.pendingInstaller.path);
+    } catch (error) {
+      this.installing = false;
+      throw error;
+    }
+
+    // The PowerShell helper has returned only after UAC was accepted and the
+    // installer process was created. The installer is independent now, so the
+    // app can close and let setup replace it.
     setTimeout(() => app.quit(), 900).unref?.();
     return { version: this.pendingInstaller.version };
   }

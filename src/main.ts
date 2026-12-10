@@ -211,7 +211,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.3.1';
+let appVersion = '0.3.2';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -1555,7 +1555,7 @@ function handleUpdateProgress(progress: UpdateProgress): void {
   if (!ui.updateProgressWrap.hidden) {
     ui.updateProgress.style.width = `${percent}%`;
     ui.updateProgressPercent.textContent = percentText;
-    if (progress.phase === 'install') ui.updateProgressText.textContent = 'Starting installer…';
+    if (progress.phase === 'install') ui.updateProgressText.textContent = 'Waiting for Windows approval…';
     else if (progress.phase === 'ready') ui.updateProgressText.textContent = 'Download complete';
     else {
       ui.updateProgressText.textContent = `Downloading… ${downloaded}`;
@@ -1603,7 +1603,7 @@ async function installUpdateNow(): Promise<void> {
 
   ui.updateProgress.style.width = '100%';
   ui.updateProgressPercent.textContent = '100%';
-  ui.updateProgressText.textContent = 'Starting installer…';
+  ui.updateProgressText.textContent = 'Waiting for Windows approval…';
   updateDownloading = false;
   const install = await window.jumpcut.installUpdate();
   if (!install.ok) {

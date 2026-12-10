@@ -11,7 +11,7 @@ import { logError } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
 import { isVideoExtension, safeFileName, uniquePath } from './lib/util.mjs';
 
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 
 // Isolated profiles (tests, portable builds) must be applied before the
 // single-instance lock, otherwise they would collide with an installed copy.
@@ -423,9 +423,9 @@ function run() {
       return { ok: true, ...(await updates.download()) };
     });
 
-    handle('update:install', () => {
+    handle('update:install', async () => {
       if (!updates) throw new Error('Not ready');
-      return { ok: true, ...updates.install() };
+      return { ok: true, ...(await updates.install()) };
     });
 
     handle('update:reinstall', async () => {
