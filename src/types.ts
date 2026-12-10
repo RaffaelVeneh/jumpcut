@@ -122,7 +122,21 @@ export interface TrimJob {
   finishedAt: number | null;
 }
 
-export interface RecentItem {
+export interface RecentFile {
+  path: string;
+  name: string;
+  dir: string;
+  folderName: string;
+  id: string;
+  duration: number;
+  width: number;
+  height: number;
+  size: number;
+  lastOpened: number;
+  thumbUrl: string | null;
+}
+
+export interface RecentFolder {
   dir: string;
   folderName: string;
   count: number;
@@ -197,9 +211,10 @@ export interface JumpcutApi {
   ): Promise<ApiResult<{ text: string; label: string; format: 'srt' | 'vtt' }>>;
   visuals(id: string): Promise<ApiResult<Visuals>>;
   keyframes(id: string): Promise<ApiResult<Keyframes>>;
-  recents(): Promise<ApiResult<{ items: RecentItem[] }>>;
-  removeRecent(dir: string): Promise<ApiResult<Record<string, never>>>;
-  clearRecents(): Promise<ApiResult<Record<string, never>>>;
+  recents(): Promise<ApiResult<{ files: RecentFile[]; folders: RecentFolder[] }>>;
+  removeRecentFile(filePath: string): Promise<ApiResult<Record<string, never>>>;
+  removeRecentFolder(dir: string): Promise<ApiResult<Record<string, never>>>;
+  clearRecents(kind: 'files' | 'folders'): Promise<ApiResult<Record<string, never>>>;
   suggestOutput(request: {
     mediaId: string;
     inPoint: number;

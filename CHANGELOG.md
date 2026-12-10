@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 — 2026-12-10
+
+**File and folder history tabs**
+
+- **Two recents tabs** — Home now switches between **Files** and **Folders**.
+- **Files** keeps per-file history, with resume positions, folder names, and thumbnails.
+- **Folders** keeps the existing folder cards with the last-watched file and video count.
+- **Independent controls** — remove a single file or folder card, or clear only the active tab.
+- **Migration** — existing folder recents become a folder card plus a file entry; older file-only recents keep their full history.
+- The selected tab is remembered.
+
 ## 0.4.0 — 2026-12-10
 
 **Audio tracks and subtitles**

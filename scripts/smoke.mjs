@@ -324,14 +324,22 @@ try {
   await page.click('#btn-home');
   await page.waitForSelector('#home-screen:not([hidden])');
   await page.waitForTimeout(300);
-  assert(!(await page.locator('#recents-section').isHidden()), 'recent folders are listed');
-  assert((await page.locator('#recents-list .recent-folder').count()) > 0, 'recents are grouped by folder');
-  assert((await page.locator('#recents-list .recent-meta').first().textContent())?.includes('videos'), 'folder cards show a video count');
+  assert(!(await page.locator('#recents-section').isHidden()), 'recents are listed');
+  assert((await page.locator('#tab-files').getAttribute('aria-selected')) === 'true', 'Files is the default recents tab');
+  assert((await page.locator('#recents-list .recent-file').count()) > 0, 'file history is listed');
+  await page.click('#tab-folders');
+  assert((await page.locator('#recents-list .recent-folder').count()) > 0, 'folder history is listed');
+  assert(
+    (await page.locator('#recents-list .recent-meta').first().textContent())?.includes('videos'),
+    'folder cards show a video count',
+  );
+  await page.screenshot({ path: path.join(shots, '06-home-folders.png') });
+  await page.click('#tab-files');
   await page.screenshot({ path: path.join(shots, '06-home.png') });
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.4.0', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.4.1', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });

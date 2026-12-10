@@ -7,6 +7,17 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.4.1',
+    date: '2026-12-10',
+    title: 'File and folder history tabs',
+    items: [
+      'Recents on Home now has two tabs: Files and Folders.',
+      'Files keeps per-file history with resume positions; Folders keeps the folder cards and queues.',
+      'Each tab can be cleared or have individual cards removed independently.',
+      'Existing folder recents migrate into both tabs without losing the folder card.',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-10',
     title: 'Audio tracks and subtitles',

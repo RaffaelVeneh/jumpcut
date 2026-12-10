@@ -28,6 +28,14 @@ Known 0.4.x gaps:
 - Image-based subtitle formats (PGS/VobSub).
 - Subtitle export and burning.
 
+## 0.4.1 — History tabs
+
+Shipped:
+
+- Files and Folders tabs in Home recents.
+- Per-file history with resume positions; folder cards remain.
+- Independent removal and clearing per tab.
+
 ## 0.3.1 — Series polish
 
 Shipped:

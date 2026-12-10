@@ -12,7 +12,7 @@ import { logError } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
 import { isVideoExtension, safeFileName, uniquePath } from './lib/util.mjs';
 
-const VERSION = '0.4.0';
+const VERSION = '0.4.1';
 
 // Isolated profiles (tests, portable builds) must be applied before the
 // single-instance lock, otherwise they would collide with an installed copy.
@@ -341,23 +341,38 @@ function run() {
 
     handle('recents:list', () => {
       if (!recents || !server) throw new Error('Not ready');
-      const items = recents.list().map((item) => {
+      const withThumb = (item) => {
         const thumbPath = path.join(visualsCacheDir(), item.id ?? '', '0.jpg');
         return {
           ...item,
           thumbUrl: item.id && fs.existsSync(thumbPath) ? server.thumbUrl(item.id, 0) : null,
         };
-      });
-      return { ok: true, items };
+      };
+      const current = recents.list();
+      return {
+        ok: true,
+        files: current.files.map(withThumb),
+        folders: current.folders.map(withThumb),
+      };
     });
 
-    handle('recents:remove', (dir) => {
-      recents?.remove(dir);
+    handle('recents:remove-file', (filePath) => {
+      recents?.removeFile(filePath);
       return { ok: true };
     });
 
-    handle('recents:clear', () => {
-      recents?.clear();
+    handle('recents:remove-folder', (dir) => {
+      recents?.removeFolder(dir);
+      return { ok: true };
+    });
+
+    handle('recents:clear', (kind) => {
+      if (kind === 'folders') recents?.clearFolders();
+      else if (kind === 'files') recents?.clearFiles();
+      else {
+        recents?.clearFiles();
+        recents?.clearFolders();
+      }
       return { ok: true };
     });
 

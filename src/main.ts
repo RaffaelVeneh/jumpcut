@@ -26,7 +26,8 @@ import type {
   FolderQueue,
   Playback,
   PrepareState,
-  RecentItem,
+  RecentFile,
+  RecentFolder,
   Settings,
   UpdateProgress,
   UpdateRelease,
@@ -68,6 +69,11 @@ const ui = {
   homeSkipForward: byId('home-skip-fwd'),
   recentsSection: byId('recents-section'),
   recentsList: byId('recents-list'),
+  recentsEmpty: byId('recents-empty'),
+  tabFiles: byId<HTMLButtonElement>('tab-files'),
+  tabFolders: byId<HTMLButtonElement>('tab-folders'),
+  countFiles: byId('count-files'),
+  countFolders: byId('count-folders'),
   clearRecents: byId<HTMLButtonElement>('btn-clear-recents'),
   shortcutsHome: byId<HTMLButtonElement>('btn-shortcuts-home'),
   aboutHome: byId<HTMLButtonElement>('btn-about-home'),
@@ -215,6 +221,10 @@ let media: MediaInfo | null = null;
 let prepare: PrepareState | null = null;
 let playback: Playback | null = null;
 let folderQueue: FolderQueue | null = null;
+type RecentsTab = 'files' | 'folders';
+let recentsTab: RecentsTab = localStorage.getItem('jumpcut.recents-tab') === 'folders' ? 'folders' : 'files';
+let recentFiles: RecentFile[] = [];
+let recentFolders: RecentFolder[] = [];
 let audioTracks: AudioTrack[] = [];
 let subtitleTracks: SubtitleTrack[] = [];
 let activeSubtitleId: string | null = null;
@@ -245,7 +255,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.4.0';
+let appVersion = '0.4.1';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -1957,19 +1967,44 @@ async function refreshRecents(): Promise<void> {
   if (typeof window.jumpcut === 'undefined') return;
   const result = await window.jumpcut.recents();
   if (!result.ok) return;
-  renderRecents(result.items);
+  recentFiles = result.files;
+  recentFolders = result.folders;
+  renderRecents();
 }
 
-function renderRecents(items: RecentItem[]): void {
+function setRecentsTab(tab: RecentsTab): void {
+  recentsTab = tab;
+  localStorage.setItem('jumpcut.recents-tab', tab);
+  renderRecents();
+}
+
+function renderRecents(): void {
   ui.recentsList.replaceChildren();
-  ui.recentsSection.hidden = items.length === 0;
+  ui.recentsSection.hidden = recentFiles.length === 0 && recentFolders.length === 0;
+  ui.countFiles.textContent = String(recentFiles.length);
+  ui.countFolders.textContent = String(recentFolders.length);
+  ui.tabFiles.setAttribute('aria-selected', String(recentsTab === 'files'));
+  ui.tabFolders.setAttribute('aria-selected', String(recentsTab === 'folders'));
+  ui.recentsList.setAttribute('aria-labelledby', recentsTab === 'files' ? 'tab-files' : 'tab-folders');
+  ui.clearRecents.textContent = recentsTab === 'files' ? 'Clear files' : 'Clear folders';
+
+  const filesMode = recentsTab === 'files';
+  const items = filesMode ? recentFiles : recentFolders;
+  ui.recentsEmpty.hidden = items.length > 0;
+  ui.recentsEmpty.textContent = filesMode
+    ? 'No individual files yet. Open a video to start your file history.'
+    : 'No folders yet. Opening any video adds its folder here.';
+
   for (const item of items) {
     const card = document.createElement('div');
-    card.className = 'recent-card recent-folder';
+    card.className = filesMode ? 'recent-card recent-file' : 'recent-card recent-folder';
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
-    card.setAttribute('aria-label', `Resume ${item.folderName}`);
-    card.title = item.dir;
+    card.setAttribute(
+      'aria-label',
+      filesMode ? `Open ${item.name}` : `Open folder ${item.folderName}`,
+    );
+    card.title = filesMode ? item.path : item.dir;
 
     const thumb = document.createElement('div');
     thumb.className = 'recent-thumb';
@@ -1989,23 +2024,38 @@ function renderRecents(items: RecentItem[]): void {
     copy.className = 'recent-copy';
     const name = document.createElement('span');
     name.className = 'recent-name';
-    name.textContent = item.folderName;
+    name.textContent = filesMode ? item.name : item.folderName;
     const meta = document.createElement('span');
     meta.className = 'recent-meta';
     const point = settings.get().resumePlayback ? resume.get(item.path) : null;
-    const resumeLabel = point ? `Resume ${formatTime(point.time, false)}` : item.name;
-    meta.textContent = `${item.count} ${item.count === 1 ? 'video' : 'videos'} · ${resumeLabel}`;
+    if (filesMode) {
+      const progress = point
+        ? `Resume ${formatTime(point.time, false)}`
+        : formatTime(item.duration, false);
+      meta.textContent = `${progress} · ${item.folderName}`;
+    } else {
+      const folder = item as RecentFolder;
+      const resumeLabel = point ? `Resume ${formatTime(point.time, false)}` : folder.name;
+      meta.textContent = `${folder.count} ${folder.count === 1 ? 'video' : 'videos'} · ${resumeLabel}`;
+    }
     copy.append(name, meta);
 
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'recent-remove';
-    remove.setAttribute('aria-label', `Remove ${item.folderName} from recents`);
+    remove.setAttribute(
+      'aria-label',
+      filesMode
+        ? `Remove ${item.name} from file history`
+        : `Remove ${item.folderName} from folder history`,
+    );
     remove.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>';
     remove.addEventListener('click', async (event) => {
       event.stopPropagation();
-      const result = await window.jumpcut.removeRecent(item.dir);
+      const result = filesMode
+        ? await window.jumpcut.removeRecentFile(item.path)
+        : await window.jumpcut.removeRecentFolder(item.dir);
       if (!result.ok) toast(result.error, 'error');
       await refreshRecents();
     });
@@ -2630,9 +2680,12 @@ function bindUi(): void {
     });
   }
 
+  ui.tabFiles.addEventListener('click', () => setRecentsTab('files'));
+  ui.tabFolders.addEventListener('click', () => setRecentsTab('folders'));
   ui.clearRecents.addEventListener('click', async () => {
-    if (!window.confirm('Clear the recent folder list?')) return;
-    const result = await window.jumpcut.clearRecents();
+    const label = recentsTab === 'files' ? 'file history' : 'folder history';
+    if (!window.confirm(`Clear the recent ${label}?`)) return;
+    const result = await window.jumpcut.clearRecents(recentsTab);
     if (!result.ok) toast(result.error, 'error');
     await refreshRecents();
   });

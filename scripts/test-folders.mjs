@@ -31,7 +31,7 @@ test('folder list filters non-video files and builds a queue', () => {
   }
 });
 
-test('recents migrate old file entries into one folder card', () => {
+test('recents migrate old file entries into file history and one folder card', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-recents-'));
   const file = path.join(dir, 'recent.json');
   try {
@@ -61,15 +61,59 @@ test('recents migrate old file entries into one folder card', () => {
     ];
     fs.writeFileSync(file, JSON.stringify(old));
     const store = new RecentStore(file);
-    const items = store.list();
-    assert.equal(items.length, 1);
-    assert.equal(items[0].folderName, path.basename(dir));
-    assert.equal(items[0].count, 2);
-    assert.equal(items[0].name, 'episode 2.mp4');
-    assert.equal(items[0].id, 'second');
-    store.remove(items[0].dir);
-    assert.equal(store.list().length, 0);
+    const first = store.list();
+    assert.equal(first.files.length, 2);
+    assert.equal(first.folders.length, 1);
+    assert.equal(first.folders[0].folderName, path.basename(dir));
+    assert.equal(first.folders[0].count, 2);
+    assert.equal(first.folders[0].name, 'episode 2.mp4');
+    assert.equal(first.folders[0].id, 'second');
+
+    store.removeFolder(first.folders[0].dir);
+    const afterFolderRemove = store.list();
+    assert.equal(afterFolderRemove.folders.length, 0);
+    assert.equal(afterFolderRemove.files.length, 2);
+
+    store.clearFiles();
+    assert.equal(store.list().files.length, 0);
+    assert.equal(store.list().folders.length, 0);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('file history and folder history add independently', () => {
+  const one = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-recents-a-'));
+  const two = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-recents-b-'));
+  const storeFile = path.join(one, 'recent.json');
+  try {
+    for (const name of ['episode 1.mp4', 'episode 2.mp4']) {
+      fs.writeFileSync(path.join(one, name), '');
+    }
+    fs.writeFileSync(path.join(two, 'movie.mp4'), '');
+    const store = new RecentStore(storeFile);
+    store.add(
+      { path: path.join(one, 'episode 2.mp4'), name: 'episode 2.mp4', id: 'e2', duration: 10, width: 640, height: 360, size: 2 },
+      { dir: one, files: listFolderVideos(one), index: 1 },
+    );
+    store.add(
+      { path: path.join(two, 'movie.mp4'), name: 'movie.mp4', id: 'm', duration: 20, width: 640, height: 360, size: 3 },
+      { dir: two, files: listFolderVideos(two), index: 0 },
+    );
+    const current = store.list();
+    assert.equal(current.files.length, 2);
+    assert.equal(current.folders.length, 2);
+    assert.deepEqual(current.files.map((item) => item.name), ['movie.mp4', 'episode 2.mp4']);
+    store.removeFile(path.join(two, 'movie.mp4'));
+    const afterFileRemove = store.list();
+    assert.deepEqual(afterFileRemove.files.map((item) => item.name), ['episode 2.mp4']);
+    assert.equal(afterFileRemove.folders.length, 2);
+    store.clearFolders();
+    const afterFolderClear = store.list();
+    assert.equal(afterFolderClear.folders.length, 0);
+    assert.equal(afterFolderClear.files.length, 1);
+  } finally {
+    fs.rmSync(one, { recursive: true, force: true });
+    fs.rmSync(two, { recursive: true, force: true });
   }
 });

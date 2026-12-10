@@ -108,11 +108,18 @@
           </div>
 
           <section class="recents-section" id="recents-section" hidden>
-            <div class="section-head">
+            <div class="section-head recents-head">
               <h2>Pick up where you left off</h2>
-              <button class="text-btn" id="btn-clear-recents">Clear recents</button>
+              <div class="recents-head-actions">
+                <div class="recents-tabs" role="tablist" aria-label="Recent history">
+                  <button class="recents-tab" id="tab-files" role="tab" aria-selected="true" aria-controls="recents-list">Files <b id="count-files">0</b></button>
+                  <button class="recents-tab" id="tab-folders" role="tab" aria-selected="false" aria-controls="recents-list">Folders <b id="count-folders">0</b></button>
+                </div>
+                <button class="text-btn" id="btn-clear-recents">Clear files</button>
+              </div>
             </div>
-            <div class="recents" id="recents-list"></div>
+            <div class="recents" id="recents-list" role="tabpanel" aria-labelledby="tab-files"></div>
+            <p class="recents-empty" id="recents-empty" hidden></p>
           </section>
 
           <footer class="home-footer">
@@ -629,7 +636,7 @@
             <div class="about-hero">
               <img class="about-logo" src="./icon.png" alt="" />
               <div>
-                <b>Jumpcut <span id="about-version">v0.4.0</span></b>
+                <b>Jumpcut <span id="about-version">v0.4.1</span></b>
                 <p>A local-first video player and trimmer for the five-second edit.</p>
               </div>
             </div>
@@ -640,7 +647,7 @@
 
             <div class="about-block">
               <div class="about-block-head">
-                <h3>What’s new in <span id="about-release-version">0.4.0</span></h3>
+                <h3>What’s new in <span id="about-release-version">0.4.1</span></h3>
                 <button class="text-btn" id="btn-full-changelog">Full changelog ↗</button>
               </div>
               <ul class="release-notes" id="about-release-notes"></ul>
@@ -653,7 +660,7 @@
               </div>
               <div class="about-update-row">
                 <div>
-                  <b id="about-update-version">You’re on v0.4.0</b>
+                  <b id="about-update-version">You’re on v0.4.1</b>
                   <small>Updates download the installer from GitHub Releases.</small>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="btn-check-updates">Check for updates</button>
@@ -701,7 +708,7 @@
             </button>
           </header>
           <div class="modal-body">
-            <p class="update-sub" id="update-sub">You’re on v0.4.0. A newer version is available.</p>
+            <p class="update-sub" id="update-sub">You’re on v0.4.1. A newer version is available.</p>
             <div class="update-notes" id="update-notes"></div>
             <div class="update-progress" id="update-progress-wrap" hidden>
               <div class="progress-track"><div class="progress-fill" id="update-progress"></div></div>
