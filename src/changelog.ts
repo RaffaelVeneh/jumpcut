@@ -7,6 +7,17 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-10',
+    title: 'Audio tracks and subtitles',
+    items: [
+      'Choose any audio track. The first track plays directly; other tracks are prepared with a fast stream copy and keep your position.',
+      'Subtitles are available from matching sidecar .srt/.vtt files and embedded text tracks.',
+      'Matching sidecar subtitles load automatically. Use Tracks (T) to switch audio or subtitles, or turn subtitles off.',
+      'Subtitles survive audio switches. Image-based subtitles and subtitle export are still out of scope.',
+    ],
+  },
+  {
     version: '0.3.2',
     date: '2026-12-10',
     title: 'Fix the in-app updater launching the installer',

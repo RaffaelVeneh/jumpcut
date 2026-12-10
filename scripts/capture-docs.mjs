@@ -44,11 +44,11 @@ const feed = http.createServer((_request, response) => {
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(
     JSON.stringify({
-      tag_name: 'v0.3.2',
-      name: 'Jumpcut 0.3.2',
-      body: 'Fix the in-app update installer launch.',
+      tag_name: 'v0.4.0',
+      name: 'Jumpcut 0.4.0',
+      body: 'Audio tracks and subtitles.',
       published_at: new Date().toISOString(),
-      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.3.2',
+      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.4.0',
       assets: [],
     }),
   );
@@ -56,6 +56,27 @@ const feed = http.createServer((_request, response) => {
 await new Promise((resolve) => feed.listen(0, '127.0.0.1', resolve));
 
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-docs-'));
+const tracksDemo = path.join(userData, 'demo-tracks.mp4');
+const tracksSrt = path.join(userData, 'demo-tracks.en.srt');
+const tracksBuild = spawnSync(
+  ffmpeg,
+  [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-i', demo,
+    '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=48000:duration=24',
+    '-map', '0:v', '-map', '0:a?', '-map', '1:a',
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k',
+    '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=jpn',
+    '-shortest', '-movflags', '+faststart',
+    tracksDemo,
+  ],
+  { stdio: 'inherit' },
+);
+if (tracksBuild.status !== 0) process.exit(tracksBuild.status ?? 1);
+fs.writeFileSync(
+  tracksSrt,
+  '1\n00:00:00,500 --> 00:00:08,000\nA five-second edit, with subtitles.\n\n2\n00:00:08,000 --> 00:00:18,000\nPress T to switch audio and subtitles.\n',
+);
 const env = {
   ...process.env,
   JUMPCUT_USER_DATA: userData,
@@ -128,6 +149,28 @@ try {
   await page.waitForTimeout(450);
   await page.screenshot({ path: path.join(shots, 'about.png') });
   await page.click('#btn-done-about');
+  await page.waitForTimeout(250);
+
+  await page.evaluate((file) => window.__jumpcut?.openPath(file), tracksDemo);
+  await page.waitForFunction(
+    () => window.__jumpcut?.getState().media?.name === 'demo-tracks.mp4' && window.__jumpcut?.getState().playerReady,
+    undefined,
+    { timeout: 30_000 },
+  );
+  await page.waitForFunction(() => document.querySelector('video')?.textTracks.length > 0, undefined, {
+    timeout: 15_000,
+  });
+  await page.evaluate(() => {
+    const video = document.querySelector('video');
+    video?.pause();
+    if (video) video.currentTime = 7.2;
+  });
+  await page.waitForTimeout(350);
+  await page.click('#btn-tracks');
+  await page.waitForSelector('#tracks-menu:not([hidden])');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(shots, 'tracks.png') });
+
   console.log('Docs screenshots written to', shots);
 } finally {
   await app.evaluate(async ({ app }) => app.exit(0)).catch(() => {});

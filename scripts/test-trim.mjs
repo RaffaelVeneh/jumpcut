@@ -51,13 +51,16 @@ const haveFfmpeg = has(FFMPEG) && has(FFPROBE);
 
 function audioOf(entry) {
   if (typeof entry === 'string') {
-    return { codec: entry, channels: 2, language: '', title: '' };
+    return { ordinal: 0, index: 1, codec: entry, channels: 2, language: '', title: '', default: false };
   }
   return {
+    ordinal: entry.ordinal ?? 0,
+    index: entry.index ?? 1,
     codec: entry.codec,
     channels: entry.channels ?? 2,
     language: entry.language ?? '',
     title: entry.title ?? '',
+    default: entry.default ?? false,
   };
 }
 
@@ -149,9 +152,25 @@ test('summarizeAudioStreams keeps file order, channels, language and title', () 
     { codec_type: 'audio', codec_name: 'aac', channels: 2 },
   ];
   assert.deepEqual(summarizeAudioStreams(streams), [
-    { codec: 'ac3', channels: 6, language: 'eng', title: 'English 5.1' },
-    { codec: 'aac', channels: 2, language: '', title: '' },
+    { ordinal: 0, index: 0, codec: 'ac3', channels: 6, language: 'eng', title: 'English 5.1', default: false },
+    { ordinal: 1, index: 0, codec: 'aac', channels: 2, language: '', title: '', default: false },
   ]);
+});
+
+test('a non-first audio track is remuxed instead of played directly', () => {
+  const info = infoOf({ ext: 'mp4', container: 'mov', videoCodec: 'h264', audio: ['aac', 'aac'] });
+  const first = planPlayback(info, 0);
+  const second = planPlayback(info, 1);
+  assert.equal(first.mode, 'direct');
+  assert.equal(second.mode, 'remux');
+  assert.equal(second.target, 'mp4');
+});
+
+test('a non-first incompatible audio track only re-encodes audio', () => {
+  const info = infoOf({ ext: 'mp4', container: 'mov', videoCodec: 'h264', audio: ['aac', 'ac3'] });
+  const second = planPlayback(info, 1);
+  assert.equal(second.mode, 'remux-audio');
+  assert.equal(second.target, 'mp4');
 });
 
 // ---------------------------------------------------------------------------

@@ -23,7 +23,8 @@ function cleanStderr(stderr = '') {
 }
 
 function mediaView(entry) {
-  const { info, plan } = entry;
+  const { info } = entry;
+  const plan = entry.playbackPlan ?? entry.plan;
   return {
     id: entry.id,
     path: info.path,
@@ -44,6 +45,9 @@ function mediaView(entry) {
     audioCodec: info.audioCodec,
     audioChannels: info.audioChannels,
     hasAudio: info.hasAudio,
+    audioTracks: info.audioStreams ?? [],
+    audioOrdinal: entry.audioOrdinal ?? 0,
+    subtitleTracks: info.subtitleStreams ?? [],
     plan: {
       mode: entry.forceTranscode ? 'transcode' : plan.mode,
       target: entry.forceTranscode ? 'mp4' : plan.target,
@@ -85,11 +89,15 @@ export class MediaService {
     return this.entries.get(id) ?? null;
   }
 
-  async open(filePath) {
+  async open(filePath, { audioOrdinal = null } = {}) {
     const resolved = path.resolve(filePath);
     const info = await probe(resolved);
     const plan = planPlayback(info);
     const id = mediaId(info);
+    const defaultAudio = info.audioStreams?.find((track) => track.default)?.ordinal ?? 0;
+    const selectedAudio =
+      Number.isInteger(audioOrdinal) && info.audioStreams?.[audioOrdinal] ? audioOrdinal : defaultAudio;
+    const playbackPlan = planPlayback(info, selectedAudio);
 
     let entry = this.entries.get(id);
     if (!entry) {
@@ -97,6 +105,8 @@ export class MediaService {
         id,
         info,
         plan,
+        playbackPlan,
+        audioOrdinal: selectedAudio,
         playback: null,
         prepare: null,
         forceTranscode: false,
@@ -105,22 +115,18 @@ export class MediaService {
     }
     entry.info = info;
     entry.plan = plan;
+    entry.playbackPlan = playbackPlan;
+    entry.audioOrdinal = selectedAudio;
 
-    if (plan.mode === 'direct' && !entry.forceTranscode) {
-      const key = `d-${id}`;
-      this.server.registerFile(key, resolved, plan.targetMime);
-      entry.playback = {
-        url: this.server.mediaUrl(key),
-        mime: plan.targetMime,
-        kind: 'direct',
-      };
+    if (playbackPlan.mode === 'direct' && !entry.forceTranscode) {
+      this.markDirect(entry);
       return this.openResult(entry);
     }
 
     const force = entry.forceTranscode;
-    const mode = force ? 'transcode' : plan.mode;
-    const target = force ? 'mp4' : plan.target;
-    const cacheKey = prepareKey(id, plan, force);
+    const mode = force ? 'transcode' : playbackPlan.mode;
+    const target = force ? 'mp4' : playbackPlan.target;
+    const cacheKey = prepareKey(id, playbackPlan, force, selectedAudio);
     const cachedPath = path.join(mediaCacheDir(), `${cacheKey}.${target}`);
     if (this.validCacheFile(cachedPath)) {
       this.markPrepared(entry, cachedPath, cacheKey, target, mode);
@@ -145,6 +151,66 @@ export class MediaService {
       this.startPrepare(entry, { forceTranscode: false });
     }
 
+    return this.openResult(entry);
+  }
+
+  markDirect(entry) {
+    const key = `d-${entry.id}`;
+    const plan = entry.playbackPlan;
+    this.server.registerFile(key, entry.info.path, plan.targetMime);
+    entry.playback = {
+      url: this.server.mediaUrl(key),
+      mime: plan.targetMime,
+      kind: 'direct',
+    };
+    entry.prepare = null;
+  }
+
+  async selectAudio(id, audioOrdinal) {
+    const entry = this.entries.get(id);
+    if (!entry) throw new Error('Media is not open');
+    const tracks = entry.info.audioStreams ?? [];
+    if (!Number.isInteger(audioOrdinal) || audioOrdinal < 0 || audioOrdinal >= tracks.length) {
+      throw new Error('That audio track is not available.');
+    }
+    if (entry.audioOrdinal === audioOrdinal && entry.playback) {
+      return this.openResult(entry);
+    }
+
+    entry.audioOrdinal = audioOrdinal;
+    entry.playbackPlan = entry.forceTranscode
+      ? { ...planPlayback(entry.info, audioOrdinal), mode: 'transcode', target: 'mp4', targetMime: 'video/mp4' }
+      : planPlayback(entry.info, audioOrdinal);
+
+    if (entry.prepare?.status === 'running') {
+      this.controllers.get(entry.id)?.abort();
+      this.controllers.delete(entry.id);
+      entry.prepare = null;
+      entry.playback = null;
+    }
+
+    if (!entry.forceTranscode && entry.playbackPlan.mode === 'direct') {
+      this.markDirect(entry);
+      return this.openResult(entry);
+    }
+
+    const force = entry.forceTranscode;
+    const mode = force ? 'transcode' : entry.playbackPlan.mode;
+    const target = force ? 'mp4' : entry.playbackPlan.target;
+    const cacheKey = prepareKey(id, entry.playbackPlan, force, audioOrdinal);
+    const cachedPath = path.join(mediaCacheDir(), `${cacheKey}.${target}`);
+    if (this.validCacheFile(cachedPath)) {
+      this.markPrepared(entry, cachedPath, cacheKey, target, mode);
+      return this.openResult(entry);
+    }
+
+    // Stop an in-flight preparation for the previous track. Leave the current
+    // playback alone: the renderer keeps using it until the new stream is ready.
+    this.controllers.get(entry.id)?.abort();
+    this.controllers.delete(entry.id);
+    entry.prepare = null;
+    entry.playback = null;
+    this.startPrepare(entry, { forceTranscode: false });
     return this.openResult(entry);
   }
 
@@ -189,6 +255,7 @@ export class MediaService {
 
   buildPrepareArgs(entry, mode, target, outputPath) {
     const { info } = entry;
+    const audioOrdinal = entry.audioOrdinal ?? 0;
     const args = [
       '-hide_banner',
       '-nostdin',
@@ -197,7 +264,7 @@ export class MediaService {
       '-nostats',
       '-i', info.path,
       '-map', '0:v:0',
-      '-map', '0:a:0?',
+      '-map', `0:a:${audioOrdinal}?`,
     ];
 
     if (mode === 'remux') {
@@ -231,14 +298,14 @@ export class MediaService {
     if (entry.prepare?.status === 'running') return prepareView(entry.prepare);
     if (entry.prepare?.status === 'done' && entry.playback) return prepareView(entry.prepare);
 
-    const plan = entry.plan;
+    const plan = entry.playbackPlan ?? entry.plan;
     const mode = forceTranscode ? 'transcode' : plan.mode;
     const target = forceTranscode ? 'mp4' : plan.target;
     if (mode === 'direct') return prepareView(entry.prepare);
 
     if (forceTranscode) entry.forceTranscode = true;
 
-    const cacheKey = `${entry.id}-${mode}-${target}`;
+    const cacheKey = prepareKey(entry.id, plan, forceTranscode, entry.audioOrdinal ?? 0);
     const outputPath = path.join(mediaCacheDir(), `${cacheKey}.${target}`);
     if (this.validCacheFile(outputPath)) {
       this.markPrepared(entry, outputPath, cacheKey, target, mode);
@@ -279,7 +346,7 @@ export class MediaService {
       },
     })
       .then(() => {
-        this.controllers.delete(entry.id);
+        if (this.controllers.get(entry.id) === controller) this.controllers.delete(entry.id);
         if (this.closed) return;
         if (!this.validCacheFile(partialPath)) {
           throw new Error('The prepared file is empty');
@@ -288,7 +355,7 @@ export class MediaService {
         this.markPrepared(entry, outputPath, cacheKey, target, mode);
       })
       .catch((err) => {
-        this.controllers.delete(entry.id);
+        if (this.controllers.get(entry.id) === controller) this.controllers.delete(entry.id);
         try {
           fs.rmSync(partialPath, { force: true });
         } catch {
@@ -310,6 +377,10 @@ export class MediaService {
       forceTranscode: forceTranscode || entry.forceTranscode,
     });
     return { prepare: start ?? prepareView(entry.prepare), playback: entry.playback };
+  }
+
+  infoFor(id) {
+    return this.entries.get(id)?.info ?? null;
   }
 
   prepareStatus(id) {

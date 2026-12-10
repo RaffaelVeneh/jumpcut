@@ -7,11 +7,12 @@ import { TrimService } from './lib/trim.mjs';
 import { RecentStore } from './lib/recents.mjs';
 import { folderQueue } from './lib/folders.mjs';
 import { UpdateService } from './lib/updates.mjs';
+import { listSubtitles, loadSubtitle } from './lib/subtitles.mjs';
 import { logError } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
 import { isVideoExtension, safeFileName, uniquePath } from './lib/util.mjs';
 
-const VERSION = '0.3.2';
+const VERSION = '0.4.0';
 
 // Isolated profiles (tests, portable builds) must be applied before the
 // single-instance lock, otherwise they would collide with an installed copy.
@@ -309,6 +310,23 @@ function run() {
     handle('media:cancel-prepare', (id) => {
       if (!media) return { ok: true, cancelled: false };
       return { ok: true, cancelled: media.cancelPrepare(id) };
+    });
+
+    handle('media:select-audio', async (id, ordinal) => {
+      if (!media) throw new Error('Not ready');
+      return { ok: true, ...(await media.selectAudio(id, ordinal)) };
+    });
+
+    handle('media:subtitles', (id) => {
+      const info = media?.infoFor(id);
+      if (!info) throw new Error('Media is not open');
+      return { ok: true, ...listSubtitles(info) };
+    });
+
+    handle('media:subtitle-load', async (id, trackId) => {
+      const info = media?.infoFor(id);
+      if (!info) throw new Error('Media is not open');
+      return { ok: true, ...(await loadSubtitle(info, trackId)) };
     });
 
     handle('media:visuals', (id) => {

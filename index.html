@@ -135,7 +135,9 @@
         <section class="workspace" id="workspace" hidden>
           <div class="stage" id="stage">
             <div class="stage-frame" id="stage-frame">
-              <video id="video" playsinline preload="metadata" crossorigin="anonymous"></video>
+              <video id="video" playsinline preload="metadata" crossorigin="anonymous">
+                <track id="subtitle-track" kind="subtitles" />
+              </video>
 
               <div class="stage-placeholder" id="stage-placeholder">
                 <span class="placeholder-mark">
@@ -190,11 +192,30 @@
           <div class="deck" id="deck">
             <div class="deck-top">
               <div class="media-chips" id="media-chips"></div>
-              <div class="trim-summary" id="trim-summary">
-                <span class="trim-chip" id="chip-in" hidden><span>IN</span><b>—</b></span>
-                <span class="trim-chip" id="chip-out" hidden><span>OUT</span><b>—</b></span>
-                <span class="trim-chip trim-len" id="chip-len" hidden><span>LEN</span><b>—</b></span>
-                <button class="text-btn" id="btn-clear-trim" hidden>Clear</button>
+              <div class="deck-tools">
+                <div class="tracks-wrap">
+                  <button class="tracks-btn" id="btn-tracks" aria-haspopup="menu" aria-expanded="false" title="Audio and subtitles (T)">
+                    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 14h2m2 0h2m2 0h2" /></svg>
+                    <span>Tracks</span>
+                  </button>
+                  <div class="tracks-menu" id="tracks-menu" role="menu" aria-label="Audio and subtitles" hidden>
+                    <p class="tracks-empty" id="tracks-empty">No alternate tracks.</p>
+                    <div class="tracks-section" id="tracks-audio-section" hidden>
+                      <p class="tracks-heading">Audio</p>
+                      <div id="tracks-audio" role="group" aria-label="Audio track"></div>
+                    </div>
+                    <div class="tracks-section" id="tracks-subtitle-section" hidden>
+                      <p class="tracks-heading">Subtitles</p>
+                      <div id="tracks-subtitles" role="group" aria-label="Subtitle track"></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="trim-summary" id="trim-summary">
+                  <span class="trim-chip" id="chip-in" hidden><span>IN</span><b>—</b></span>
+                  <span class="trim-chip" id="chip-out" hidden><span>OUT</span><b>—</b></span>
+                  <span class="trim-chip trim-len" id="chip-len" hidden><span>LEN</span><b>—</b></span>
+                  <button class="text-btn" id="btn-clear-trim" hidden>Clear</button>
+                </div>
               </div>
             </div>
 
@@ -524,6 +545,7 @@
               <div><kbd>.</kbd><span>Next frame</span></div>
               <div><kbd>J</kbd><kbd>L</kbd><span>Jump back / forward</span></div>
               <div><kbd>PageUp</kbd><kbd>PageDown</kbd><span>Previous / next video in folder</span></div>
+              <div><kbd>T</kbd><span>Audio tracks and subtitles</span></div>
               <div><kbd>+</kbd><kbd>−</kbd><span>Speed up / slow down</span></div>
               <div><kbd>M</kbd><span>Mute</span></div>
               <div><kbd>F</kbd><span>Fullscreen</span></div>
@@ -607,7 +629,7 @@
             <div class="about-hero">
               <img class="about-logo" src="./icon.png" alt="" />
               <div>
-                <b>Jumpcut <span id="about-version">v0.3.2</span></b>
+                <b>Jumpcut <span id="about-version">v0.4.0</span></b>
                 <p>A local-first video player and trimmer for the five-second edit.</p>
               </div>
             </div>
@@ -618,7 +640,7 @@
 
             <div class="about-block">
               <div class="about-block-head">
-                <h3>What’s new in <span id="about-release-version">0.3.2</span></h3>
+                <h3>What’s new in <span id="about-release-version">0.4.0</span></h3>
                 <button class="text-btn" id="btn-full-changelog">Full changelog ↗</button>
               </div>
               <ul class="release-notes" id="about-release-notes"></ul>
@@ -631,7 +653,7 @@
               </div>
               <div class="about-update-row">
                 <div>
-                  <b id="about-update-version">You’re on v0.3.2</b>
+                  <b id="about-update-version">You’re on v0.4.0</b>
                   <small>Updates download the installer from GitHub Releases.</small>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="btn-check-updates">Check for updates</button>
@@ -679,7 +701,7 @@
             </button>
           </header>
           <div class="modal-body">
-            <p class="update-sub" id="update-sub">You’re on v0.3.2. A newer version is available.</p>
+            <p class="update-sub" id="update-sub">You’re on v0.4.0. A newer version is available.</p>
             <div class="update-notes" id="update-notes"></div>
             <div class="update-progress" id="update-progress-wrap" hidden>
               <div class="progress-track"><div class="progress-fill" id="update-progress"></div></div>

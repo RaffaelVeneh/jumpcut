@@ -14,12 +14,15 @@ import { LATEST_RELEASE } from './changelog';
 import { Player } from './player';
 import { ResumeStore } from './resume';
 import { SettingsStore } from './settings';
+import { toVtt } from './subtitles';
 import { Timeline } from './timeline';
 import { TrimPanel } from './trim';
 import { toast } from './toast';
 import type {
+  AudioTrack,
   MediaInfo,
   OpenData,
+  SubtitleTrack,
   FolderQueue,
   Playback,
   PrepareState,
@@ -28,6 +31,19 @@ import type {
   UpdateProgress,
   UpdateRelease,
 } from './types';
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => {
+    const map: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    };
+    return map[char] ?? char;
+  });
+}
 
 function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -61,6 +77,7 @@ const ui = {
   stageFrame: byId('stage-frame'),
   stagePlaceholder: byId('stage-placeholder'),
   video: byId<HTMLVideoElement>('video'),
+  subtitleTrack: byId<HTMLTrackElement>('subtitle-track'),
   bigPlay: byId<HTMLButtonElement>('big-play'),
   stagePill: byId('stage-pill'),
 
@@ -86,6 +103,13 @@ const ui = {
   errorClose: byId<HTMLButtonElement>('btn-error-close'),
 
   mediaChips: byId('media-chips'),
+  btnTracks: byId<HTMLButtonElement>('btn-tracks'),
+  tracksMenu: byId('tracks-menu'),
+  tracksEmpty: byId('tracks-empty'),
+  tracksAudioSection: byId('tracks-audio-section'),
+  tracksAudio: byId('tracks-audio'),
+  tracksSubtitleSection: byId('tracks-subtitle-section'),
+  tracksSubtitles: byId('tracks-subtitles'),
   chipIn: byId('chip-in'),
   chipOut: byId('chip-out'),
   chipLen: byId('chip-len'),
@@ -191,6 +215,16 @@ let media: MediaInfo | null = null;
 let prepare: PrepareState | null = null;
 let playback: Playback | null = null;
 let folderQueue: FolderQueue | null = null;
+let audioTracks: AudioTrack[] = [];
+let subtitleTracks: SubtitleTrack[] = [];
+let activeSubtitleId: string | null = null;
+let subtitleObjectUrl: string | null = null;
+let tracksMenuOpen = false;
+let audioSwitching = false;
+let audioSwitchSeq = 0;
+let subtitleLoadSeq = 0;
+let pendingSeekTime: number | null = null;
+let pendingPlayAfterLoad = false;
 let pendingAutoplay = false;
 let autoAdvancing = false;
 let resumeAppliedFor = '';
@@ -211,7 +245,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.3.2';
+let appVersion = '0.4.0';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -258,8 +292,17 @@ const player = new Player(ui.video, {
     ui.stagePlaceholder.hidden = true;
     timeline.setBuffered(ui.video);
     updateBigPlay();
-    applyResumePoint();
-    if (pendingAutoplay) {
+    if (pendingSeekTime !== null) {
+      const target = pendingSeekTime;
+      pendingSeekTime = null;
+      player.seek(target);
+    } else {
+      applyResumePoint();
+    }
+    if (pendingPlayAfterLoad) {
+      pendingPlayAfterLoad = false;
+      void player.play();
+    } else if (pendingAutoplay) {
       pendingAutoplay = false;
       void player.play();
     }
@@ -405,6 +448,9 @@ async function init(): Promise<void> {
             duration: media.duration,
             videoCodec: media.videoCodec,
             plan: media.plan,
+            audioOrdinal: media.audioOrdinal,
+            audioTracks: media.audioTracks?.length ?? 0,
+            subtitleTracks: subtitleTracks.length,
           }
         : null,
       playback: Boolean(playback),
@@ -419,12 +465,16 @@ async function init(): Promise<void> {
       outPoint: rangeOut,
       controlsHidden,
       editorMode,
+      audioSwitching,
       queueLength: folderQueue?.files.length ?? 0,
       queueIndex: folderQueue?.index ?? -1,
       keyframeCount: keyframes.length,
       updatePromptOpen: !ui.updateScrim.hidden,
       updateVersion: updateInfo?.version ?? null,
     }),
+    selectAudio: (ordinal: number) => {
+      void switchAudio(ordinal);
+    },
     setRange: (inPoint: number, outPoint: number) => {
       rangeIn = clamp(inPoint, 0, player.duration || media?.duration || 0);
       rangeOut = clamp(outPoint, rangeIn, player.duration || media?.duration || 0);
@@ -526,10 +576,15 @@ function applyMedia(data: OpenData): void {
   folderQueue = data.queue ?? null;
   playerReady = false;
   autoAdvancing = false;
+  audioSwitching = false;
+  audioSwitchSeq += 1;
+  pendingSeekTime = null;
+  pendingPlayAfterLoad = false;
   resumeAppliedFor = '';
   lastProgressSave = 0;
   rangeIn = null;
   rangeOut = null;
+  resetTracksForMedia();
   updateQueueUi();
 
   player.clear();
@@ -786,6 +841,260 @@ function updateBigPlay(): void {
   ui.bigPlay.classList.toggle('is-visible', visible);
 }
 
+function resetTracksForMedia(): void {
+  audioSwitchSeq += 1;
+  subtitleLoadSeq += 1;
+  audioSwitching = false;
+  ui.btnTracks.disabled = false;
+  audioTracks = media?.audioTracks ?? [];
+  subtitleTracks = [];
+  closeTracksMenu();
+  clearSubtitle();
+  renderTracksMenu();
+  if (!media) return;
+
+  const mediaId = media.id;
+  const seq = subtitleLoadSeq;
+  void window.jumpcut.subtitleTracks(mediaId).then((result) => {
+    if (seq !== subtitleLoadSeq || media?.id !== mediaId) return;
+    if (!result.ok) return;
+    subtitleTracks = result.tracks;
+    renderTracksMenu();
+    if (result.auto && !activeSubtitleId) {
+      void selectSubtitle(result.auto.id, { auto: true });
+    }
+  });
+}
+
+function clearSubtitle(): void {
+  document.getElementById('subtitle-track')?.remove();
+  if (subtitleObjectUrl) {
+    URL.revokeObjectURL(subtitleObjectUrl);
+    subtitleObjectUrl = null;
+  }
+  activeSubtitleId = null;
+}
+
+function renderTracksMenu(): void {
+  const hasAudio = audioTracks.length > 1;
+  const hasSubtitles = subtitleTracks.length > 0;
+  ui.tracksAudioSection.hidden = !hasAudio;
+  ui.tracksSubtitleSection.hidden = !hasSubtitles;
+  ui.tracksEmpty.hidden = hasAudio || hasSubtitles;
+  ui.btnTracks.hidden = !(hasAudio || hasSubtitles);
+
+  ui.tracksAudio.replaceChildren();
+  for (const track of audioTracks) {
+    if (audioTracks.length < 2) break;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tracks-item';
+    button.setAttribute('role', 'menuitemradio');
+    button.setAttribute('aria-checked', String(media?.audioOrdinal === track.ordinal));
+    const label = audioTrackLabel(track);
+    const detail = [languageName(track.language), track.codec.toUpperCase(), `${track.channels} ch`]
+      .filter(Boolean)
+      .join(' · ');
+    button.innerHTML = `<span><b>${escapeHtml(label)}</b><small>${escapeHtml(detail)}</small></span>`;
+    button.classList.toggle('is-active', media?.audioOrdinal === track.ordinal);
+    button.addEventListener('click', () => {
+      closeTracksMenu();
+      void switchAudio(track.ordinal);
+    });
+    ui.tracksAudio.append(button);
+  }
+
+  ui.tracksSubtitles.replaceChildren();
+  if (hasSubtitles) {
+    const off = document.createElement('button');
+    off.type = 'button';
+    off.className = 'tracks-item';
+    off.setAttribute('role', 'menuitemradio');
+    off.setAttribute('aria-checked', String(activeSubtitleId === null));
+    off.classList.toggle('is-active', activeSubtitleId === null);
+    off.innerHTML = '<span><b>Off</b></span>';
+    off.addEventListener('click', () => {
+      closeTracksMenu();
+      selectSubtitle(null);
+    });
+    ui.tracksSubtitles.append(off);
+
+    for (const track of subtitleTracks) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tracks-item';
+      button.setAttribute('role', 'menuitemradio');
+      button.setAttribute('aria-checked', String(activeSubtitleId === track.id));
+      button.classList.toggle('is-active', activeSubtitleId === track.id);
+      const detail = [languageName(track.language), track.kind === 'sidecar' ? 'SIDECAR' : 'EMBEDDED']
+        .filter(Boolean)
+        .join(' · ');
+      button.innerHTML = `<span><b>${escapeHtml(track.label)}</b>${detail ? `<small>${escapeHtml(detail)}</small>` : ''}</span>`;
+      button.addEventListener('click', () => {
+        closeTracksMenu();
+        void selectSubtitle(track.id);
+      });
+      ui.tracksSubtitles.append(button);
+    }
+  }
+}
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  eng: 'English',
+  ja: 'Japanese',
+  jpn: 'Japanese',
+  es: 'Spanish',
+  spa: 'Spanish',
+  fr: 'French',
+  fre: 'French',
+  de: 'German',
+  ger: 'German',
+  it: 'Italian',
+  ita: 'Italian',
+  pt: 'Portuguese',
+  por: 'Portuguese',
+  ru: 'Russian',
+  rus: 'Russian',
+  zh: 'Chinese',
+  chi: 'Chinese',
+  ko: 'Korean',
+  kor: 'Korean',
+  ar: 'Arabic',
+  ara: 'Arabic',
+  hi: 'Hindi',
+  hin: 'Hindi',
+};
+
+function languageName(code: string): string {
+  return code && code !== 'und' ? LANGUAGE_NAMES[code.toLowerCase()] ?? code.toUpperCase() : '';
+}
+
+function audioTrackLabel(track: AudioTrack): string {
+  if (track.title) return track.title;
+  if (track.language) return languageName(track.language) || track.language.toUpperCase();
+  return `Audio ${track.ordinal + 1}`;
+}
+
+async function selectSubtitle(trackId: string | null, options: { auto?: boolean } = {}): Promise<void> {
+  const seq = ++subtitleLoadSeq;
+  if (!trackId) {
+    clearSubtitle();
+    renderTracksMenu();
+    return;
+  }
+  if (!media) return;
+  const mediaId = media.id;
+  if (!options.auto) showStagePill('Loading subtitles…');
+  const result = await window.jumpcut.loadSubtitle(mediaId, trackId);
+  if (seq !== subtitleLoadSeq || media?.id !== mediaId) return;
+  if (!result.ok) {
+    toast(result.error, 'error', 4200);
+    return;
+  }
+  const vtt = toVtt(result.text, result.format === 'vtt' ? 'vtt' : 'srt');
+  document.getElementById('subtitle-track')?.remove();
+  if (subtitleObjectUrl) URL.revokeObjectURL(subtitleObjectUrl);
+  const blob = new Blob([vtt], { type: 'text/vtt' });
+  subtitleObjectUrl = URL.createObjectURL(blob);
+  const track = document.createElement('track');
+  track.id = 'subtitle-track';
+  track.kind = 'subtitles';
+  track.default = true;
+  track.src = subtitleObjectUrl;
+  ui.video.append(track);
+  track.track.mode = 'showing';
+  activeSubtitleId = trackId;
+  renderTracksMenu();
+  if (!options.auto) showStagePill(`Subtitles: ${result.label}`);
+}
+
+async function switchAudio(ordinal: number): Promise<void> {
+  if (!media || audioSwitching || media.audioOrdinal === ordinal) return;
+  audioSwitching = true;
+  ui.btnTracks.disabled = true;
+  const seq = ++audioSwitchSeq;
+  const mediaId = media.id;
+  showStagePill('Switching audio…');
+  try {
+    const result = await window.jumpcut.selectAudio(mediaId, ordinal);
+    if (seq !== audioSwitchSeq || media?.id !== mediaId) return;
+    if (!result.ok) {
+      toast(result.error, 'error', 4200);
+      return;
+    }
+    if (result.playback) {
+      media = result.media;
+      audioTracks = media.audioTracks ?? audioTracks;
+      renderTracksMenu();
+      applyAudioPlayback(result.playback);
+      return;
+    }
+    if (result.prepare?.status === 'running') {
+      while (seq === audioSwitchSeq && media?.id === mediaId) {
+        await new Promise((resolve) => setTimeout(resolve, 220));
+        if (seq !== audioSwitchSeq || media?.id !== mediaId) return;
+        const status = await window.jumpcut.prepareStatus(mediaId);
+        if (seq !== audioSwitchSeq) return;
+        if (!status.ok) {
+          toast(status.error, 'error', 4200);
+          return;
+        }
+        if (status.prepare?.status === 'done' && status.playback) {
+          media = status.media;
+          audioTracks = media.audioTracks ?? audioTracks;
+          renderTracksMenu();
+          applyAudioPlayback(status.playback);
+          return;
+        }
+        if (status.prepare?.status === 'error' || status.prepare?.status === 'cancelled') {
+          toast(status.prepare.error || 'Could not switch audio tracks.', 'error', 4200);
+          return;
+        }
+      }
+    }
+  } finally {
+    audioSwitching = false;
+    ui.btnTracks.disabled = false;
+  }
+}
+
+function applyAudioPlayback(next: Playback): void {
+  const time = player.currentTime;
+  const wasPlaying = player.playing;
+  pendingSeekTime = time;
+  pendingPlayAfterLoad = wasPlaying;
+  pendingAutoplay = false;
+  resumeAppliedFor = media?.path ?? '';
+  loadPlayback(next);
+  const track = audioTracks.find((entry) => entry.ordinal === media?.audioOrdinal);
+  showStagePill(`Audio: ${track ? audioTrackLabel(track) : 'changed'}`);
+}
+
+function closeTracksMenu(): void {
+  if (!tracksMenuOpen) return;
+  tracksMenuOpen = false;
+  ui.tracksMenu.hidden = true;
+  ui.btnTracks.setAttribute('aria-expanded', 'false');
+}
+
+function toggleTracksMenu(): void {
+  if (ui.btnTracks.hidden || ui.btnTracks.disabled || !media) return;
+  if (tracksMenuOpen) {
+    closeTracksMenu();
+    return;
+  }
+  renderTracksMenu();
+  const rect = ui.btnTracks.getBoundingClientRect();
+  const left = Math.max(12, Math.min(rect.right - 272, window.innerWidth - 284));
+  ui.tracksMenu.style.left = `${left}px`;
+  ui.tracksMenu.style.bottom = `${window.innerHeight - rect.top + 10}px`;
+  tracksMenuOpen = true;
+  ui.tracksMenu.hidden = false;
+  ui.btnTracks.setAttribute('aria-expanded', 'true');
+  showControls();
+}
+
 function updateMediaChips(): void {
   ui.mediaChips.replaceChildren();
   if (!media) return;
@@ -891,6 +1200,7 @@ function openEditor(): void {
     toast('Open a video first.');
     return;
   }
+  closeTracksMenu();
   if (!trimPanel.isOpen) trimPanel.open();
 }
 
@@ -1009,6 +1319,7 @@ function isAnyOverlayOpen(): boolean {
   return (
     isModalOpen() ||
     trimPanel.isOpen ||
+    tracksMenuOpen ||
     Boolean(speedMenu && !speedMenu.hidden) ||
     !ui.skipMenu.hidden
   );
@@ -1331,6 +1642,7 @@ async function openExternalUrl(url: string): Promise<void> {
 
 function closeAllPanels(): void {
   trimPanel.close();
+  closeTracksMenu();
   closeSpeedMenu();
   closeSkipMenu();
   closeJumpEditor();
@@ -1732,8 +2044,17 @@ async function goHome(): Promise<void> {
   playback = null;
   player.clear();
   pendingAutoplay = false;
+  pendingSeekTime = null;
+  pendingPlayAfterLoad = false;
   autoAdvancing = false;
+  audioSwitchSeq += 1;
+  audioSwitching = false;
   resumeAppliedFor = '';
+  closeTracksMenu();
+  clearSubtitle();
+  audioTracks = [];
+  subtitleTracks = [];
+  renderTracksMenu();
   media = null;
   folderQueue = null;
   updateQueueUi();
@@ -1869,6 +2190,11 @@ function onKeyDown(event: KeyboardEvent): void {
       event.preventDefault();
       return;
     }
+    if (tracksMenuOpen) {
+      closeTracksMenu();
+      event.preventDefault();
+      return;
+    }
     if (trimPanel.isOpen) {
       trimPanel.close();
       event.preventDefault();
@@ -1963,6 +2289,11 @@ function onKeyDown(event: KeyboardEvent): void {
     case '.':
       event.preventDefault();
       stepFrame(1);
+      break;
+    case 't':
+    case 'T':
+      event.preventDefault();
+      toggleTracksMenu();
       break;
     case 'PageUp':
       event.preventDefault();
@@ -2240,6 +2571,15 @@ function bindUi(): void {
   ui.updateDone.addEventListener('click', () => closeUpdatePrompt(true));
   ui.updateScrim.addEventListener('pointerdown', (event) => {
     if (event.target === ui.updateScrim) closeUpdatePrompt();
+  });
+  ui.btnTracks.addEventListener('click', toggleTracksMenu);
+  window.addEventListener('resize', closeTracksMenu);
+  document.addEventListener('pointerdown', (event) => {
+    if (!tracksMenuOpen) return;
+    const target = event.target as Node | null;
+    if (!target) return;
+    if (ui.tracksMenu.contains(target) || ui.btnTracks.contains(target)) return;
+    closeTracksMenu();
   });
   ui.updateNow.addEventListener('click', () => void installUpdateNow());
   ui.updateRemind.addEventListener('click', () => void remindAboutUpdate());

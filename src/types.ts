@@ -11,6 +11,24 @@ export interface PlanInfo {
   targetMime: string;
 }
 
+export interface AudioTrack {
+  ordinal: number;
+  index: number;
+  codec: string;
+  channels: number;
+  language: string;
+  title: string;
+  default: boolean;
+}
+
+export interface SubtitleTrack {
+  id: string;
+  label: string;
+  language: string;
+  kind: 'sidecar' | 'embedded';
+  codec?: string;
+}
+
 export interface MediaInfo {
   id: string;
   path: string;
@@ -31,6 +49,16 @@ export interface MediaInfo {
   audioCodec: string | null;
   audioChannels: number;
   hasAudio: boolean;
+  audioTracks: AudioTrack[];
+  audioOrdinal: number;
+  subtitleTracks: Array<{
+    ordinal: number;
+    index: number;
+    codec: string;
+    language: string;
+    title: string;
+    default: boolean;
+  }>;
   plan: PlanInfo;
 }
 
@@ -156,6 +184,17 @@ export interface JumpcutApi {
   prepareStatus(id: string): Promise<ApiResult<{ prepare: PrepareState | null; playback: Playback | null; media: MediaInfo }>>;
   prepare(id: string, options?: { forceTranscode?: boolean }): Promise<ApiResult<{ prepare: PrepareState | null; playback: Playback | null }>>;
   cancelPrepare(id: string): Promise<ApiResult<{ cancelled: boolean }>>;
+  selectAudio(
+    id: string,
+    ordinal: number,
+  ): Promise<ApiResult<{ media: MediaInfo; playback: Playback | null; prepare: PrepareState | null }>>;
+  subtitleTracks(
+    id: string,
+  ): Promise<ApiResult<{ tracks: SubtitleTrack[]; auto: SubtitleTrack | null }>>;
+  loadSubtitle(
+    id: string,
+    trackId: string,
+  ): Promise<ApiResult<{ text: string; label: string; format: 'srt' | 'vtt' }>>;
   visuals(id: string): Promise<ApiResult<Visuals>>;
   keyframes(id: string): Promise<ApiResult<Keyframes>>;
   recents(): Promise<ApiResult<{ items: RecentItem[] }>>;
@@ -207,6 +246,7 @@ export interface Settings {
 
 export interface JumpcutDebug {
   openPath(filePath: string): Promise<void>;
+  selectAudio(ordinal: number): void;
   getState(): Record<string, unknown>;
   setRange(inPoint: number, outPoint: number): void;
   setIn(): void;

@@ -32,9 +32,10 @@ Electron and are run locally.
 
 The smoke test launches Electron with Playwright and writes screenshots to
 `screenshots/` (gitignored). It covers direct MP4 playback, configurable jumps,
-auto-hide, the player/editor split, folder queues, folder recents, the
-skip-button context menu, About, fast and precise trims, MKV remuxing, and the
-FFV1 conversion path.
+auto-hide, the player/editor split, folder queues, folder recents, resume and
+auto-play, audio-track switching, sidecar/embedded subtitles, the skip-button
+context menu, About, fast and precise trims, MKV remuxing, and the FFV1
+conversion path.
 
 `test:update` points the app at a local mock GitHub release feed and verifies
 the update prompt, remind-later, about status, manual check, and skip-version
@@ -78,6 +79,12 @@ in `test-media/` if needed.
   compressed streams; only transcode decodes the video.
 - `folders.mjs` builds the natural-sorted sibling queue. `recents.mjs` keeps
   one folder entry per directory and resumes its last watched file.
+- `subtitles.mjs` finds sidecar SRT/VTT files and extracts embedded text tracks
+  to WebVTT on demand. The renderer converts SRT locally and uses a native
+  `<track>` for captions.
+- Audio switching is track-aware: the first track can stay direct; selecting
+  another remuxes the video with the chosen audio first, caches it, and keeps
+  the renderer at the same position.
 - Player mode and Editor mode share the same transport. The editor is the trim
   drawer; player-only chrome hides its selection handles, keyframes, and range
   controls.

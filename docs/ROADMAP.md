@@ -13,6 +13,21 @@ Shipped:
 - Per-folder recents that resume the last watched episode.
 - Editor drawer with Set In, Set Out, Loop, selection handles, keyframes, and export.
 
+## 0.4.0 — Tracks
+
+Shipped:
+
+- Audio-track picker with fast, position-preserving switching.
+- Sidecar `.srt`/`.vtt` and embedded text subtitles with automatic sidecar loading.
+- Tracks menu (`T`) with audio and subtitle choices.
+- Subtitle rendering through native WebVTT captions.
+
+Known 0.4.x gaps:
+
+- Subtitle size, background, and timing offset controls.
+- Image-based subtitle formats (PGS/VobSub).
+- Subtitle export and burning.
+
 ## 0.3.1 — Series polish
 
 Shipped:

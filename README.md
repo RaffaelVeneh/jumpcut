@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
 >
-> [All releases](../../releases) · [What’s new in 0.3.2](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.4.0](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -31,6 +31,7 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 - **Folder queue.** Opening one file builds a natural-sorted queue for the rest of the folder. Previous/next buttons and `PageUp`/`PageDown` move through a series without reopening folders.
 - **Resume and auto-play.** Jumpcut remembers where you stopped in each file, shows that position on folder cards, and can start the next video automatically when one ends. Both are toggles in Settings.
 - **Recents by folder.** Home resumes the last watched file in a folder and loads the whole queue for it.
+- **Audio and subtitle tracks.** Press `T` or click **Tracks** to choose an audio track or subtitle. Audio switches keep your position; sidecar subtitles load automatically and embedded text subtitles are listed too.
 - **Fast copy or precise cut.** Fast copy keeps the video lossless and near-instant but snaps to keyframes. Precise re-encodes only the selected range and is frame-accurate.
 - **Audio doesn’t force a video re-encode.** Fast copy copies the video, converts only incompatible audio, and keeps every audio track with its language tags.
 - **Quick jump that fits you.** The ← and → keys use separate amounts you choose — 5s back and 15s forward, 3s/10s, whatever. Defaults are **5s / 15s**.
@@ -51,6 +52,8 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 | ![Jumpcut home screen](docs/screenshots/home.png) | ![Jumpcut editor drawer](docs/screenshots/trim.png) |
 
 ![Selection on the timeline](docs/screenshots/selection.png)
+
+![Audio tracks and subtitles menu](docs/screenshots/tracks.png)
 
 ![About Jumpcut](docs/screenshots/about.png)
 
@@ -74,7 +77,8 @@ Exports never overwrite an existing file, even if another process creates that n
 | MKV, H.264/H.265 | Fast stream-copy remux to MP4, cached |
 | MKV, VP9/AV1 + Opus/Vorbis | Fast stream-copy remux to WebM, cached |
 | FFV1, ProRes, MPEG-2, other codecs | One-time H.264 conversion, cached |
-| Multiple audio tracks / subtitles | Plays the first audio track; exports keep every audio track; subtitles are not exposed yet |
+| Multiple audio tracks | Choose any track from **Tracks**. Other tracks are prepared with a fast remux; exports keep every audio track |
+| Subtitles | Matching sidecar `.srt`/`.vtt` and embedded text tracks are supported; image subtitles are not |
 
 **Export:** MP4 for H.264/H.265 sources, WebM for VP8/VP9/AV1 sources. Video is copied in fast mode; incompatible audio is converted to AAC (MP4) or Opus (WebM). Precise mode writes H.264 + AAC MP4.
 
@@ -91,6 +95,7 @@ Exports never overwrite an existing file, even if another process creates that n
 | `R` | Loop the selection (Editor) |
 | `E` | Toggle Editor |
 | `PageUp` / `PageDown` | Previous / next video in the folder |
+| `T` | Audio tracks and subtitles |
 | `F` | Fullscreen |
 | `M` | Mute |
 | `+` / `−` | Speed up / slow down |
@@ -122,7 +127,7 @@ Automatic checks can be disabled in **Settings → Playback → Check for update
 ## Known limitations
 
 - Windows x64 only for now.
-- No subtitle rendering or audio-track picker yet. Exports keep all audio tracks, but subtitles are not included.
+- Subtitles cover text sidecars and text streams; image subtitles (PGS/VobSub) and subtitle styling/offset controls are not in 0.4.0. Exports keep all audio tracks but do not include subtitles.
 - Fast copy is keyframe-aligned by design; use precise mode when the exact first frame matters.
 - Precise export uses the `libx264` software encoder; hardware encoding is a future optimization.
 - HEVC playback depends on the platform decoder; Jumpcut falls back to conversion when it fails.
@@ -144,7 +149,7 @@ Jumpcut is licensed under the **GNU General Public License v3.0 or later** (`GPL
 
 ## Roadmap
 
-The player/editor split is intentional. See [docs/ROADMAP.md](docs/ROADMAP.md) for the folder-queue polish, subtitles/audio tracks, and the planned lightweight cut/merge/speed editor.
+The player/editor split is intentional. See [docs/ROADMAP.md](docs/ROADMAP.md) for subtitle polish and the planned lightweight cut/merge/speed editor.
 
 ## For developers
 

@@ -8,6 +8,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, '..');
 const ffprobe = require('@ffprobe-installer/ffprobe').path;
+const ffmpeg = require('ffmpeg-static');
 const electronPath = require('electron');
 const mp4 = path.join(root, 'test-media', 'clip.mp4');
 const mkv = path.join(root, 'test-media', 'clip.mkv');
@@ -15,6 +16,9 @@ const ffv1 = path.join(root, 'test-media', 'clip-ffv1.mkv');
 const outDir = path.join(root, 'test-output');
 const shots = path.join(root, 'screenshots');
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-smoke-'));
+const tracksDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-tracks-'));
+const multiAudio = path.join(tracksDir, 'two-audio.mp4');
+const multiSubtitle = path.join(tracksDir, 'two-audio.en.srt');
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 fs.mkdirSync(shots, { recursive: true });
@@ -24,6 +28,29 @@ for (const file of [mp4, mkv, ffv1]) {
     console.error(`Missing ${file}. Run: npm run test:media`);
     process.exit(1);
   }
+}
+
+fs.writeFileSync(
+  multiSubtitle,
+  '1\n00:00:00,500 --> 00:00:03,500\nFirst subtitle line\n\n2\n00:00:04,000 --> 00:00:06,500\nSecond subtitle line\n',
+);
+const generated = spawnSync(
+  ffmpeg,
+  [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=8',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=8',
+    '-f', 'lavfi', '-i', 'sine=frequency=880:sample_rate=48000:duration=8',
+    '-map', '0:v', '-map', '1:a', '-map', '2:a',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=jpn',
+    '-movflags', '+faststart', multiAudio,
+  ],
+  { stdio: 'ignore' },
+);
+if (generated.status !== 0) {
+  console.error('Could not generate the multi-track smoke fixture.');
+  process.exit(1);
 }
 
 function durationOf(file) {
@@ -304,7 +331,7 @@ try {
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.3.2', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.4.0', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });
@@ -496,6 +523,60 @@ try {
   );
   assert(true, 'auto-play advances and plays the next video');
 
+  // Multi-track fixture: two audio streams plus an automatic sidecar subtitle.
+  await page.evaluate((file) => window.__jumpcut.openPath(file), multiAudio);
+  await waitForState(
+    page,
+    () => window.__jumpcut?.getState().media?.name === 'two-audio.mp4' && window.__jumpcut?.getState().playerReady,
+    30_000,
+  );
+  await page.waitForFunction(() => document.querySelector('video')?.textTracks.length > 0, undefined, {
+    timeout: 15_000,
+  });
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(state.media?.audioTracks === 2, 'both audio tracks are exposed');
+  assert(
+    await page.evaluate(() => document.querySelector('video')?.textTracks[0]?.mode === 'showing'),
+    'sidecar subtitles auto-load',
+  );
+
+  await page.click('#btn-tracks');
+  await page.waitForSelector('#tracks-menu:not([hidden])');
+  assert((await page.locator('#tracks-audio .tracks-item').count()) === 2, 'the audio menu lists both tracks');
+  await page.locator('#tracks-audio .tracks-item').nth(1).click();
+  await waitForState(
+    page,
+    () => window.__jumpcut?.getState().media?.audioOrdinal === 1 && window.__jumpcut?.getState().playerReady,
+    30_000,
+  );
+  assert(true, 'the second audio track can be selected');
+  await page.waitForFunction(() => document.querySelector('video')?.textTracks.length > 0, undefined, {
+    timeout: 15_000,
+  });
+  assert(
+    await page.evaluate(() => document.querySelector('video')?.textTracks[0]?.mode === 'showing'),
+    'subtitles survive an audio switch',
+  );
+
+  await page.click('#btn-tracks');
+  await page.waitForSelector('#tracks-menu:not([hidden])');
+  await page.locator('#tracks-audio .tracks-item').first().click();
+  await waitForState(
+    page,
+    () => window.__jumpcut?.getState().media?.audioOrdinal === 0 && window.__jumpcut?.getState().playerReady,
+    30_000,
+  );
+  assert(true, 'switching back to the first audio track uses the direct stream');
+
+  await page.click('#btn-tracks');
+  await page.waitForSelector('#tracks-menu:not([hidden])');
+  await page.locator('#tracks-subtitles .tracks-item').first().click();
+  await page.waitForTimeout(250);
+  assert(
+    (await page.evaluate(() => document.querySelector('video')?.textTracks.length)) === 0,
+    'subtitles can be turned off',
+  );
+
   if (pageErrors.length) {
     console.log('Page errors:', pageErrors);
   }
@@ -506,4 +587,5 @@ try {
   }).catch(() => {});
   await app.close().catch(() => {});
   fs.rmSync(userData, { recursive: true, force: true });
+  fs.rmSync(tracksDir, { recursive: true, force: true });
 }

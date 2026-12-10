@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ffmpegPath, ffprobePath } from './paths.mjs';
 import { parseRate } from './util.mjs';
-import { summarizeAudioStreams } from './plan.mjs';
+import { summarizeAudioStreams, summarizeSubtitleStreams } from './plan.mjs';
 
 export { containerArgs } from './container.mjs';
 
@@ -223,6 +223,7 @@ export async function probe(filePath) {
 
   const audio = streams.find((s) => s.codec_type === 'audio');
   const audioStreams = summarizeAudioStreams(streams);
+  const subtitleStreams = summarizeSubtitleStreams(streams);
   const format = data.format ?? {};
   const duration = Number(format.duration) || Number(video.duration) || 0;
   if (!Number.isFinite(duration) || duration <= 0) {
@@ -258,6 +259,7 @@ export async function probe(filePath) {
     hasAudio: Boolean(audio),
     audioCodec: audio ? String(audio.codec_name ?? 'unknown') : null,
     audioStreams,
+    subtitleStreams,
     audioChannels: audio ? Number(audio.channels) || 0 : 0,
     audioSampleRate: audio ? Number(audio.sample_rate) || 0 : 0,
   };

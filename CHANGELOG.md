@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 — 2026-12-10
+
+**Audio tracks and subtitles**
+
+- **Audio track picker** — choose any audio track from the Tracks menu. The first track stays direct; other tracks are prepared with a fast stream copy, so switching preserves the playback position.
+- **Subtitles** — matching sidecar `.srt`/`.vtt` files are found automatically. Embedded text subtitle tracks appear in the same menu.
+- **Tracks menu** — `T` opens audio and subtitle choices. Sidecar subtitles auto-load; turn them off from the menu.
+- **Subtitle rendering** — native WebVTT captions with a readable dark backing. SRT is converted to WebVTT locally.
+- **Audio + subtitle switching** — subtitles survive an audio switch, and audio changes preserve paused/playing state and position.
+- **Not included yet** — image-based subtitles (PGS/VobSub), subtitle size/offset controls, and subtitle export. These are 0.4.x/editor work.
+
 ## 0.3.2 — 2026-12-10
 
 **Fix the in-app updater launching the installer**

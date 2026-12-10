@@ -25,11 +25,28 @@ export function audioCopyAllowed(codec, target) {
 export function summarizeAudioStreams(streams = []) {
   return streams
     .filter((s) => s.codec_type === 'audio')
-    .map((s) => ({
+    .map((s, ordinal) => ({
+      ordinal,
+      index: Number(s.index) || 0,
       codec: String(s.codec_name ?? 'unknown'),
       channels: Number(s.channels) || 0,
       language: String(s.tags?.language ?? ''),
       title: String(s.tags?.title ?? ''),
+      default: Number(s.disposition?.default) === 1,
+    }));
+}
+
+/** Text subtitle streams, in file order. */
+export function summarizeSubtitleStreams(streams = []) {
+  return streams
+    .filter((s) => s.codec_type === 'subtitle')
+    .map((s, ordinal) => ({
+      ordinal,
+      index: Number(s.index) || 0,
+      codec: String(s.codec_name ?? 'unknown'),
+      language: String(s.tags?.language ?? ''),
+      title: String(s.tags?.title ?? ''),
+      default: Number(s.disposition?.default) === 1,
     }));
 }
 
@@ -66,10 +83,11 @@ export function mediaId(info) {
  *  - remux-audio: copy video, re-encode only the audio
  *  - transcode: decode and re-encode video (slow, last resort)
  */
-export function planPlayback(info) {
+export function planPlayback(info, audioOrdinal = 0) {
   const ext = info.ext;
   const video = info.videoCodec;
-  const audio = info.audioCodec;
+  const selected = Array.isArray(info.audioStreams) ? info.audioStreams[audioOrdinal] : null;
+  const audio = selected?.codec ?? info.audioCodec;
   const inMp4 = MP4_EXTS.has(ext) || /mp4|mov/.test(info.container);
   const inWebm = WEBM_EXTS.has(ext) || (info.container === 'matroska' && ext === 'webm');
   const audioDirect = !audio || BROWSER_AUDIO_CODECS.has(audio);
@@ -78,7 +96,9 @@ export function planPlayback(info) {
     BROWSER_VIDEO_CODECS.has(video) &&
     ((inMp4 && MP4_VIDEO_CODECS.has(video)) || (inWebm && WEBM_VIDEO_CODECS.has(video)));
 
-  if (directVideo && audioDirect) {
+  // Chromium only plays the first audio track. Any other selection has to be
+  // remuxed/transcoded into a stream where the chosen track is first.
+  if (directVideo && audioDirect && audioOrdinal === 0) {
     return {
       mode: 'direct',
       target: ext,
@@ -125,9 +145,10 @@ export function planPlayback(info) {
   };
 }
 
-export function prepareKey(id, plan, forceTranscode = false) {
-  if (forceTranscode) return `${id}-transcode-mp4`;
-  return `${id}-${plan.mode}-${plan.target}`;
+export function prepareKey(id, plan, forceTranscode = false, audioOrdinal = 0) {
+  const audio = audioOrdinal > 0 ? `-a${audioOrdinal}` : '';
+  if (forceTranscode) return `${id}-transcode-mp4${audio}`;
+  return `${id}-${plan.mode}-${plan.target}${audio}`;
 }
 
 export function isBrowserPlayable(info) {
