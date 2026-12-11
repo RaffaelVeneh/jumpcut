@@ -6,6 +6,19 @@ contextBridge.exposeInMainWorld('jumpcut', {
   openDialog: () => ipcRenderer.invoke('file:open-dialog'),
   saveDialog: (defaultPath, ext) => ipcRenderer.invoke('file:save-dialog', defaultPath, ext),
   openPath: (filePath) => ipcRenderer.invoke('file:open', filePath),
+  editorStatus: () => ipcRenderer.invoke('editor:status'),
+  installEditor: () => ipcRenderer.invoke('editor:install'),
+  openEditor: (payload) => ipcRenderer.invoke('editor:open', payload),
+  editorCurrent: () => ipcRenderer.invoke('editor:current'),
+  editorOpenSource: (filePath) => ipcRenderer.invoke('editor:open-source', filePath),
+  editorExport: (request) => ipcRenderer.invoke('editor:export', request),
+  editorExportStatus: (jobId) => ipcRenderer.invoke('editor:export-status', jobId),
+  editorCancelExport: (jobId) => ipcRenderer.invoke('editor:export-cancel', jobId),
+  onEditorOpen: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('editor:open', listener);
+    return () => ipcRenderer.removeListener('editor:open', listener);
+  },
   getPathForFile: (file) => {
     try {
       return webUtils.getPathForFile(file);

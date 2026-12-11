@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Jumpcut Editor</title>
+    <link rel="icon" href="./icon.png" />
+  </head>
+  <body class="editor-body">
+    <div class="editor-app" id="editor-app" data-ready="false">
+      <header class="editor-header">
+        <div class="editor-brand">
+          <img src="./icon.png" alt="" />
+          <span>JUMPCUT</span>
+          <b>EDITOR</b>
+        </div>
+        <div class="editor-source" id="editor-source">No video loaded</div>
+        <div class="editor-header-actions">
+          <button class="text-btn" id="editor-open">Open video</button>
+          <button class="btn btn-primary" id="editor-export" disabled>Export</button>
+        </div>
+      </header>
+
+      <main class="editor-main">
+        <section class="editor-center">
+          <div class="editor-stage" id="editor-stage">
+            <video id="editor-video" playsinline preload="metadata"></video>
+            <div class="editor-empty" id="editor-empty">
+              <div class="editor-empty-mark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+                  <path d="m13.5 6.5 4 4" />
+                </svg>
+              </div>
+              <h1>Open a video to start a cut</h1>
+              <p>Cut, split, remove sections, and export a clean MP4.</p>
+              <button class="btn btn-primary" id="editor-empty-open">Open video</button>
+            </div>
+            <div class="editor-prepare" id="editor-prepare" hidden>
+              <span class="editor-spinner"></span>
+              <b id="editor-prepare-label">Preparing source…</b>
+              <div class="progress-track"><div class="progress-fill" id="editor-prepare-progress"></div></div>
+            </div>
+          </div>
+
+          <div class="editor-transport">
+            <div class="editor-time">
+              <b id="editor-time">00:00.0</b>
+              <span>/ <span id="editor-duration">00:00</span></span>
+            </div>
+            <div class="editor-transport-center">
+              <button class="icon-btn" id="editor-play" aria-label="Play">
+                <svg class="play-ico" viewBox="0 0 24 24"><path d="M9 6.5v11L18 12 9 6.5Z" fill="currentColor" /></svg>
+                <svg class="pause-ico" viewBox="0 0 24 24"><path d="M8 6h3v12H8zM13 6h3v12h-3z" fill="currentColor" /></svg>
+              </button>
+            </div>
+            <div class="editor-speed-control">
+              <label for="editor-speed">Speed</label>
+              <select id="editor-speed">
+                <option value="0.5">0.5×</option>
+                <option value="0.75">0.75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <aside class="editor-side">
+          <section class="editor-panel">
+            <div class="editor-panel-head">
+              <h2>Selection</h2>
+              <span class="editor-kept" id="editor-kept">—</span>
+            </div>
+            <div class="editor-selection-row">
+              <button class="editor-action" id="editor-set-in">
+                <span>Set in</span><kbd>I</kbd>
+              </button>
+              <button class="editor-action" id="editor-set-out">
+                <span>Set out</span><kbd>O</kbd>
+              </button>
+            </div>
+            <p class="editor-selection-text" id="editor-selection-text">No selection</p>
+            <button class="editor-action editor-action-wide" id="editor-cut-selection" disabled>
+              Cut selection
+            </button>
+          </section>
+
+          <section class="editor-panel editor-panel-grow">
+            <div class="editor-panel-head">
+              <h2>Kept sections</h2>
+              <button class="text-btn" id="editor-reset">Reset</button>
+            </div>
+            <div class="editor-segments" id="editor-segment-list"></div>
+            <div class="editor-segment-actions">
+              <button class="editor-action" id="editor-split" disabled>Split at playhead</button>
+              <button class="editor-action" id="editor-remove-segment" disabled>Remove section</button>
+            </div>
+          </section>
+
+          <section class="editor-panel">
+            <div class="editor-panel-head">
+              <h2>Export</h2>
+            </div>
+            <p class="editor-export-hint">H.264 + AAC MP4. Video is re-encoded for clean cuts.</p>
+            <div class="editor-export-progress" id="editor-export-progress" hidden>
+              <div class="progress-track"><div class="progress-fill" id="editor-export-fill"></div></div>
+              <div class="editor-export-meta">
+                <span id="editor-export-status">Preparing…</span>
+                <span id="editor-export-percent">0%</span>
+              </div>
+              <button class="text-btn" id="editor-cancel-export">Cancel</button>
+            </div>
+            <div class="editor-export-done" id="editor-export-done" hidden>
+              <b>Export complete</b>
+              <p id="editor-export-path"></p>
+              <button class="text-btn" id="editor-reveal">Show file</button>
+            </div>
+            <button class="btn btn-primary editor-export-button" id="editor-export-button" disabled>Export MP4</button>
+          </section>
+
+          <p class="editor-footnote">Editor is a separate workspace. Player settings and cache are shared.</p>
+        </aside>
+      </main>
+
+      <section class="editor-timeline-section">
+        <div class="editor-ruler" id="editor-ruler"></div>
+        <div class="editor-track" id="editor-track">
+          <div class="editor-filmstrip" id="editor-filmstrip"></div>
+          <div class="editor-wave" id="editor-wave"></div>
+          <div class="editor-segments" id="editor-timeline-segments"></div>
+          <div class="editor-selection" id="editor-timeline-selection" hidden></div>
+          <div class="editor-playhead" id="editor-playhead"></div>
+        </div>
+        <div class="editor-timeline-foot">
+          <span id="editor-timeline-note">Full source</span>
+          <span>Click the timeline to seek · drag the playhead · I / O selects</span>
+        </div>
+      </section>
+
+      <div class="editor-toast" id="editor-toast" hidden></div>
+    </div>
+    <script type="module" src="./src/editor.ts"></script>
+  </body>
+</html>

@@ -370,7 +370,7 @@ try {
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.4.3', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.5.0', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });
@@ -643,6 +643,64 @@ try {
     (await page.evaluate(() => document.querySelector('video')?.textTracks.length)) === 0,
     'subtitles can be turned off',
   );
+
+  // Dedicated editor workspace.
+  assert((await page.locator('#editor-launch-label').textContent()) === 'Install editor', 'editor starts uninstalled');
+  await page.click('#btn-editor');
+  let editorPage = null;
+  for (let index = 0; index < 60 && !editorPage; index += 1) {
+    await page.waitForTimeout(200);
+    editorPage = app.windows().find((window) => window !== page) ?? null;
+  }
+  assert(Boolean(editorPage), 'Open editor launches a second window');
+  editorPage.on('pageerror', (error) => pageErrors.push(String(error)));
+  await editorPage.waitForSelector('#editor-app[data-ready="true"]', { timeout: 30_000 });
+  await editorPage.waitForFunction(() => window.__editor?.getState().source !== null, undefined, {
+    timeout: 30_000,
+  });
+  assert(
+    (await page.locator('#editor-launch-label').textContent()) === 'Open editor',
+    'editor activation updates the player button',
+  );
+  await editorPage.evaluate(() => {
+    window.__editor?.setSelection(2, 4);
+    window.__editor?.cut(2, 4);
+  });
+  await editorPage.evaluate(() => {
+    const video = document.querySelector('#editor-video');
+    if (video) video.currentTime = 6;
+  });
+  await editorPage.waitForTimeout(350);
+  await editorPage.evaluate(() => window.__editor?.split());
+  const editorState = await editorPage.evaluate(() => window.__editor?.getState());
+  assert(editorState?.segments.length === 3, 'editor cut and split update the section list');
+  const editorOut = path.join(tracksDir, 'editor-export.mp4');
+  const editorExport = await editorPage.evaluate(
+    (outputPath) =>
+      window.jumpcut.editorExport({
+        mediaId: window.__editor?.getState().mediaId ?? '',
+        segments: window.__editor?.getState().segments ?? [],
+        speed: 1,
+        outputPath,
+      }),
+    editorOut,
+  );
+  assert(editorExport.ok, 'editor export starts');
+  let editorJob = editorExport.job;
+  for (let index = 0; index < 120 && editorJob.status === 'running'; index += 1) {
+    await page.waitForTimeout(300);
+    const status = await editorPage.evaluate(
+      (jobId) => window.jumpcut.editorExportStatus(jobId),
+      editorJob.id,
+    );
+    if (!status.ok) throw new Error(status.error);
+    editorJob = status.job;
+  }
+  assert(editorJob.status === 'done', 'editor export completes');
+  assert(fs.existsSync(editorOut) && fs.statSync(editorOut).size > 1024, 'editor exports an MP4');
+  assert(Math.abs(durationOf(editorOut) - 6) < 0.4, 'editor export duration matches the kept sections');
+  await editorPage.close();
+  await page.waitForTimeout(300);
 
   // Audio-only playback.
   await page.evaluate((file) => window.__jumpcut.openPath(file), audioFile);

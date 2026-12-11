@@ -48,6 +48,7 @@ fileAssociations:
     role: Viewer
 
 nsis:
+  include: build/installer.nsh
   oneClick: false
   perMachine: true
   allowElevation: true

@@ -35,7 +35,8 @@ The smoke test launches Electron with Playwright and writes screenshots to
 auto-hide, the player/editor split, folder queues, Files/Folders recents, resume
 and auto-play, audio-track switching, sidecar/embedded subtitles, the
 skip-button context menu, About, fast and precise trims, MKV remuxing, audio
-playback/conversion, and the FFV1 conversion path.
+playback/conversion, the Editor workspace (activation, cut/split, export), and
+the FFV1 conversion path.
 
 `test:update` points the app at a local mock GitHub release feed and verifies
 the update prompt, remind-later, about status, manual check, and skip-version
@@ -86,6 +87,10 @@ in `test-media/` if needed.
 - `subtitles.mjs` finds sidecar SRT/VTT files and extracts embedded text tracks
   to WebVTT on demand. The renderer converts SRT locally and uses a native
   `<track>` for captions.
+- The Editor is a second Vite page (`editor.html` / `src/editor.ts`) hosted by
+  the same Electron main process. `editor-state.mjs` handles one-click local
+  activation; `editor-export.mjs` re-encodes the kept segments and speed into
+  an MP4. There is no second runtime.
 - Audio switching is track-aware: the first track can stay direct; selecting
   another remuxes the video with the chosen audio first, caches it, and keeps
   the renderer at the same position.

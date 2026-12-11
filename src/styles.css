@@ -1517,6 +1517,36 @@ kbd {
   min-width: 0;
 }
 
+.editor-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 107, 61, 0.28);
+  border-radius: 4px;
+  background: rgba(255, 107, 61, 0.06);
+  color: var(--accent-bright);
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.editor-launch:hover {
+  border-color: rgba(255, 107, 61, 0.5);
+  background: rgba(255, 107, 61, 0.12);
+}
+
+.editor-launch .ico {
+  width: 12px;
+  height: 12px;
+  stroke-width: 1.7;
+}
+
+.workspace.is-editor .editor-launch {
+  display: none;
+}
+
 .tracks-wrap {
   position: relative;
   display: flex;

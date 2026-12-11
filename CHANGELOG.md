@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0 — 2026-12-11
+
+**Dedicated Editor workspace**
+
+- **Separate Editor window** — a larger timeline, preview, kept-section list, and export panel. Same runtime, shared cache, own window.
+- **Cut / split / remove** — set an in/out selection and cut it, split at the playhead, remove kept sections, or reset.
+- **Speed** — 0.5× to 2× for preview and export.
+- **Export** — re-encoded H.264 + AAC MP4 with atomic no-overwrite output.
+- **One-click install** — the Editor ships in the same bundle. The player button says **Install editor** until enabled, then **Open editor**. No download, second Electron runtime, or UAC.
+- **Player quick Edit remains** — the drawer is still the fast one-range trim. `Ctrl+E` opens the Editor; `E` opens quick Edit.
+- **0.5.0 scope** — one source clip, no merge, no project save, first audio track only.
+
 ## 0.4.3 — 2026-12-11
 
 **Audio playback**

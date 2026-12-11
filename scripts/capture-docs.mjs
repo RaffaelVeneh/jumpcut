@@ -44,11 +44,11 @@ const feed = http.createServer((_request, response) => {
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(
     JSON.stringify({
-      tag_name: 'v0.4.3',
-      name: 'Jumpcut 0.4.3',
-      body: 'Audio playback with a dedicated audio stage.',
+      tag_name: 'v0.5.0',
+      name: 'Jumpcut 0.5.0',
+      body: 'A dedicated Editor workspace.',
       published_at: new Date().toISOString(),
-      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.4.3',
+      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.5.0',
       assets: [],
     }),
   );
@@ -186,6 +186,31 @@ try {
   await page.waitForSelector('#tracks-menu:not([hidden])');
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shots, 'tracks.png') });
+
+  await page.click('#btn-editor');
+  let editorPage = null;
+  for (let index = 0; index < 80 && !editorPage; index += 1) {
+    await page.waitForTimeout(200);
+    editorPage = app.windows().find((window) => window !== page) ?? null;
+  }
+  if (!editorPage) throw new Error('Editor window did not open');
+  await editorPage.waitForSelector('#editor-app[data-ready="true"]', { timeout: 30_000 });
+  await editorPage.waitForFunction(() => window.__editor?.getState().source !== null, undefined, {
+    timeout: 30_000,
+  });
+  await editorPage.evaluate(() => {
+    window.__editor?.setSelection(4, 7);
+    window.__editor?.cut(4, 7);
+  });
+  await editorPage.evaluate(() => {
+    const video = document.querySelector('#editor-video');
+    if (video) video.currentTime = 12;
+  });
+  await editorPage.waitForTimeout(350);
+  await editorPage.evaluate(() => window.__editor?.split());
+  await editorPage.waitForTimeout(300);
+  await editorPage.screenshot({ path: path.join(shots, 'editor.png') });
+  await editorPage.close();
 
   await page.evaluate((file) => window.__jumpcut?.openPath(file), audioDemo);
   await page.waitForFunction(

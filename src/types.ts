@@ -76,6 +76,39 @@ export interface Playback {
   kind: 'direct' | 'prepared';
 }
 
+export interface EditorSegment {
+  start: number;
+  end: number;
+}
+
+export interface EditorOpenPayload {
+  path: string;
+  time?: number;
+  inPoint?: number | null;
+  outPoint?: number | null;
+}
+
+export interface EditorStatus {
+  enabled: boolean;
+  version: string;
+}
+
+export interface EditorSource extends OpenData {
+  visuals: Visuals;
+  keyframes: Keyframes;
+}
+
+export interface EditorExportJob {
+  id: string;
+  status: 'running' | 'done' | 'error' | 'cancelled';
+  progress: number;
+  speed: string;
+  error: string | null;
+  outPath: string | null;
+  size: number;
+  duration: number;
+}
+
 export interface PrepareState {
   status: 'idle' | 'running' | 'done' | 'error' | 'cancelled';
   progress: number;
@@ -202,6 +235,20 @@ export interface JumpcutApi {
   openDialog(): Promise<ApiResult<{ path: string | null }>>;
   saveDialog(defaultPath: string, ext: string): Promise<ApiResult<{ path: string | null }>>;
   openPath(filePath: string): Promise<ApiResult<OpenData>>;
+  editorStatus(): Promise<ApiResult<EditorStatus>>;
+  installEditor(): Promise<ApiResult<EditorStatus>>;
+  openEditor(payload: EditorOpenPayload): Promise<ApiResult<Record<string, never>>>;
+  editorCurrent(): Promise<ApiResult<{ payload: EditorOpenPayload | null }>>;
+  editorOpenSource(filePath: string): Promise<ApiResult<EditorSource>>;
+  editorExport(request: {
+    mediaId: string;
+    segments: EditorSegment[];
+    speed: number;
+    outputPath: string;
+  }): Promise<ApiResult<{ job: EditorExportJob }>>;
+  editorExportStatus(jobId: string): Promise<ApiResult<{ job: EditorExportJob }>>;
+  editorCancelExport(jobId: string): Promise<ApiResult<{ cancelled: boolean }>>;
+  onEditorOpen(callback: (payload: EditorOpenPayload) => void): () => void;
   getPathForFile(file: File): string;
   prepareStatus(id: string): Promise<ApiResult<{ prepare: PrepareState | null; playback: Playback | null; media: MediaInfo }>>;
   prepare(id: string, options?: { forceTranscode?: boolean }): Promise<ApiResult<{ prepare: PrepareState | null; playback: Playback | null }>>;
@@ -279,9 +326,28 @@ export interface JumpcutDebug {
   setOut(): void;
 }
 
+export interface EditorDebug {
+  getState(): {
+    source: string | null;
+    mediaId: string | null;
+    duration: number;
+    playhead: number;
+    segments: Array<{ start: number; end: number }>;
+    selection: { in: number; out: number } | null;
+    speed: number;
+    exporting: boolean;
+    outPath: string | null;
+  };
+  load(filePath: string, payload?: EditorOpenPayload): Promise<void>;
+  cut(from: number, to: number): void;
+  split(): void;
+  setSelection(from: number, to: number): void;
+}
+
 declare global {
   interface Window {
     jumpcut: JumpcutApi;
     __jumpcut?: JumpcutDebug;
+    __editor?: EditorDebug;
   }
 }

@@ -114,6 +114,8 @@ const ui = {
   errorClose: byId<HTMLButtonElement>('btn-error-close'),
 
   mediaChips: byId('media-chips'),
+  editorLaunch: byId<HTMLButtonElement>('btn-editor'),
+  editorLaunchLabel: byId('editor-launch-label'),
   btnTracks: byId<HTMLButtonElement>('btn-tracks'),
   tracksMenu: byId('tracks-menu'),
   tracksEmpty: byId('tracks-empty'),
@@ -236,6 +238,7 @@ type RecentsTab = 'files' | 'folders';
 let recentsTab: RecentsTab = localStorage.getItem('jumpcut.recents-tab') === 'folders' ? 'folders' : 'files';
 let recentFiles: RecentFile[] = [];
 let recentFolders: RecentFolder[] = [];
+let editorEnabled = false;
 let audioTracks: AudioTrack[] = [];
 let subtitleTracks: SubtitleTrack[] = [];
 let activeSubtitleId: string | null = null;
@@ -268,7 +271,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.4.3';
+let appVersion = '0.5.0';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -457,6 +460,7 @@ async function init(): Promise<void> {
   window.jumpcut.onUpdateProgress((progress) => handleUpdateProgress(progress));
 
   await refreshRecents();
+  await refreshEditorStatus();
 
   window.__jumpcut = {
     openPath: async (filePath: string) => {
@@ -634,6 +638,7 @@ function applyMedia(data: OpenData): void {
   const isAudio = media.kind === 'audio';
   ui.workspace.classList.toggle('is-audio', isAudio);
   ui.editButton.hidden = isAudio;
+  updateEditorLaunchButton();
   ui.titleFile.hidden = false;
   ui.titleDivider.hidden = false;
   ui.titleFileName.textContent = media.name;
@@ -1335,6 +1340,53 @@ function openEditor(): boolean {
   closeTracksMenu();
   if (!trimPanel.isOpen) trimPanel.open();
   return true;
+}
+
+function updateEditorLaunchButton(): void {
+  const visible = Boolean(media) && media?.kind === 'video';
+  ui.editorLaunch.hidden = !visible;
+  ui.editorLaunchLabel.textContent = editorEnabled ? 'Open editor' : 'Install editor';
+  ui.editorLaunch.title = editorEnabled ? 'Open editor (Ctrl+E)' : 'Install the editor workspace';
+}
+
+async function refreshEditorStatus(): Promise<void> {
+  try {
+    const result = await window.jumpcut.editorStatus();
+    if (result.ok) editorEnabled = result.enabled;
+  } catch {
+    editorEnabled = false;
+  }
+  updateEditorLaunchButton();
+}
+
+async function openEditorFromPlayer(): Promise<void> {
+  if (!media) {
+    toast('Open a video first.');
+    return;
+  }
+  if (media.kind === 'audio') {
+    toast('The Editor supports video files only.');
+    return;
+  }
+
+  if (!editorEnabled) {
+    const install = await window.jumpcut.installEditor();
+    if (!install.ok) {
+      toast(install.error, 'error', 4200);
+      return;
+    }
+    editorEnabled = install.enabled;
+    updateEditorLaunchButton();
+    showStagePill('Editor workspace installed');
+  }
+
+  const result = await window.jumpcut.openEditor({
+    path: media.path,
+    time: player.currentTime,
+    inPoint: rangeIn,
+    outPoint: rangeOut,
+  });
+  if (!result.ok) toast(result.error, 'error', 4200);
 }
 
 function closeEditor(): void {
@@ -2241,6 +2293,7 @@ async function goHome(): Promise<void> {
   ui.workspace.classList.remove('is-audio');
   ui.audioStage.hidden = true;
   ui.editButton.hidden = false;
+  ui.editorLaunch.hidden = true;
   media = null;
   folderQueue = null;
   updateQueueUi();
@@ -2352,6 +2405,12 @@ function onKeyDown(event: KeyboardEvent): void {
   if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'o') {
     event.preventDefault();
     void openDialog();
+    return;
+  }
+
+  if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'e') {
+    event.preventDefault();
+    if (!isModalOpen()) void openEditorFromPlayer();
     return;
   }
 
@@ -2755,6 +2814,7 @@ function bindUi(): void {
   ui.updateScrim.addEventListener('pointerdown', (event) => {
     if (event.target === ui.updateScrim) closeUpdatePrompt();
   });
+  ui.editorLaunch.addEventListener('click', () => void openEditorFromPlayer());
   ui.btnTracks.addEventListener('click', toggleTracksMenu);
   ui.subtitleSizeGroup.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-subtitle-size]');

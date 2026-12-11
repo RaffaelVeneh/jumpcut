@@ -1,6 +1,6 @@
 # Jumpcut
 
-**Open. Cut. Done.** A fast Windows media player with a built-in video trimmer, made for the five-second edit.
+**Open. Cut. Done.** A fast Windows media player with a quick trimmer and an optional cut editor, made for the five-second edit.
 
 > ## [⬇ Download Jumpcut for Windows](../../releases/latest/download/Jumpcut-Setup.exe)
 >
@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open a video or audio file.
 >
-> [All releases](../../releases) · [What’s new in 0.4.3](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.5.0](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -28,7 +28,8 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 
 - **Video and audio playback.** MP4/H.264 plays directly. MP3, M4A/AAC, FLAC, WAV, OGG and Opus play with an audio stage, waveform, metadata, and the same resume/queue controls.
 - **Instant-ish playback.** MKV is repackaged to MP4 with a stream copy, cached, and ready in a moment.
-- **Player first, editor when you need it.** Watch in a clean transport; press **Edit** to get Set In/Out, Loop, selection handles, and export. No project or render queue.
+- **Player first, editor when you need it.** Watch in a clean transport; press **Edit** for quick Set In/Out, Loop, and export. Press **Open editor** for the separate cut workspace.
+- **Dedicated Editor workspace.** Cut, split, remove sections, change speed, and export a clean MP4. It is bundled with the player and activated once — no second runtime, download, or admin prompt.
 - **Folder queue.** Opening one file builds a natural-sorted queue for the rest of the folder. Previous/next buttons and `PageUp`/`PageDown` move through a series without reopening folders.
 - **Resume and auto-play.** Jumpcut remembers where you stopped in each file, shows that position on folder cards, and can start the next video automatically when one ends. Both are toggles in Settings.
 - **Recents with Files and Folders tabs.** Files keeps per-file history and resume positions; Folders keeps the folder cards, last-watched file, and queue. Remove or clear either tab independently.
@@ -57,6 +58,8 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 
 ![Audio tracks and subtitles menu](docs/screenshots/tracks.png)
 
+![Dedicated Jumpcut Editor workspace](docs/screenshots/editor.png)
+
 ![Audio player stage](docs/screenshots/audio.png)
 
 ![About Jumpcut](docs/screenshots/about.png)
@@ -69,6 +72,19 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 | **Precise** | Re-encodes only the selection to H.264 + AAC. Every audio track is exported. | A few seconds for short clips | Frame-accurate |
 
 Exports never overwrite an existing file, even if another process creates that name during encoding. Jumpcut remembers the folder you used last. Fast copy warns when it will start before the requested in point, because it can only begin on a keyframe.
+
+## Editor workspace
+
+The Editor is a separate window with its own timeline and export flow. It opens the current clip at the current position and carries the player’s in/out selection when present.
+
+- **Open editor** from the deck top or press `Ctrl` + `E`.
+- The first time, the button says **Install editor**. This is an instant local activation: the editor is already bundled, so there is no download, second Electron runtime, or admin prompt. It creates a per-user **Jumpcut Editor** Start Menu shortcut.
+- Cut a selection, split at the playhead, remove kept sections, or reset.
+- Change speed from 0.5× to 2×.
+- Export H.264 + AAC MP4 with clean re-encoded cuts.
+- The player’s quick **Edit** drawer remains the one-range trim and export tool.
+
+**0.5.0 limits:** one source clip per session, no project save, no merge yet, first audio track only, video sources only. Merge and project sessions are 0.5.x work.
 
 ## Formats
 
@@ -101,6 +117,7 @@ Exports never overwrite an existing file, even if another process creates that n
 | `E` | Toggle Editor |
 | `PageUp` / `PageDown` | Previous / next video in the folder |
 | `T` | Audio tracks and subtitles |
+| `Ctrl` + `E` | Open the dedicated Editor |
 | `F` | Fullscreen |
 | `M` | Mute |
 | `+` / `−` | Speed up / slow down |
@@ -134,6 +151,7 @@ Automatic checks can be disabled in **Settings → Playback → Check for update
 - Windows x64 only for now.
 - Subtitles cover text sidecars and text streams; image subtitles (PGS/VobSub) are not supported. Exports keep all audio tracks but do not include subtitles.
 - Audio files are playback-only for now. Audio trimming/export is planned separately; the Editor stays hidden for audio.
+- The Editor is single-source in 0.5.0: no merge, project save, transitions, effects, multi-track, or subtitle export. It exports the first audio track.
 - Fast copy is keyframe-aligned by design; use precise mode when the exact first frame matters.
 - Precise export uses the `libx264` software encoder; hardware encoding is a future optimization.
 - HEVC playback depends on the platform decoder; Jumpcut falls back to conversion when it fails.
@@ -155,7 +173,7 @@ Jumpcut is licensed under the **GNU General Public License v3.0 or later** (`GPL
 
 ## Roadmap
 
-The player/editor split is intentional. See [docs/ROADMAP.md](docs/ROADMAP.md) for subtitle polish and the planned lightweight cut/merge/speed editor.
+The player/editor split is intentional. See [docs/ROADMAP.md](docs/ROADMAP.md) for the Editor MVP, merge/project sessions, and the remaining player polish.
 
 ## For developers
 

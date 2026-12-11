@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } from 'electron';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { startMediaServer } from './lib/server.mjs';
@@ -8,11 +9,13 @@ import { RecentStore } from './lib/recents.mjs';
 import { folderQueue } from './lib/folders.mjs';
 import { UpdateService } from './lib/updates.mjs';
 import { listSubtitles, loadSubtitle } from './lib/subtitles.mjs';
+import { EditorStore } from './lib/editor-state.mjs';
+import { EditorExportService } from './lib/editor-export.mjs';
 import { logError } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
 import { isMediaExtension, safeFileName, uniquePath } from './lib/util.mjs';
 
-const VERSION = '0.4.3';
+const VERSION = '0.5.0';
 
 // Isolated profiles (tests, portable builds) must be applied before the
 // single-instance lock, otherwise they would collide with an installed copy.
@@ -30,18 +33,27 @@ if (!gotLock) {
 }
 
 function run() {
-  app.setAppUserModelId('app.jumpcut.player');
+  app.setAppUserModelId(
+    process.argv.includes('--editor') ? 'app.jumpcut.editor' : 'app.jumpcut.player',
+  );
   app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
   app.commandLine.appendSwitch('enable-features', 'PlatformHEVCDecoderSupport');
 
   /** @type {BrowserWindow | null} */
   let win = null;
+  /** @type {BrowserWindow | null} */
+  let editorWin = null;
   let media = null;
   let server = null;
   let trim = null;
   let recents = null;
   let updates = null;
+  let editorState = null;
+  let editorExports = null;
+  let editorPayload = null;
+  let editorReady = false;
   let pendingPath = findMediaArg(process.argv);
+  const launchEditor = process.argv.includes('--editor');
   let rendererReady = false;
   let quitting = false;
 
@@ -50,6 +62,10 @@ function run() {
 
   app.on('second-instance', (_event, argv) => {
     const filePath = findMediaArg(argv);
+    if (argv.includes('--editor')) {
+      openEditorWindow(filePath ? { path: filePath } : null);
+      return;
+    }
     focusWindow();
     if (filePath) queueOpen(filePath);
   });
@@ -71,11 +87,19 @@ function run() {
     server = await startMediaServer();
     media = new MediaService(server);
     trim = new TrimService(media);
+    editorExports = new EditorExportService(media);
     recents = new RecentStore(recentFilePath());
+    editorState = new EditorStore(path.join(app.getPath('userData'), 'editor-state.json'));
+    if (editorState.status().enabled) void createEditorShortcut();
     updates = new UpdateService({ getWindow: () => win });
 
     registerIpc();
-    createWindow();
+    if (launchEditor) {
+      editorPayload = pendingPath ? { path: pendingPath } : null;
+      createEditorWindow();
+    } else {
+      createWindow();
+    }
 
     setTimeout(() => {
       try {
@@ -87,7 +111,10 @@ function run() {
     }, 5000).unref?.();
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      if (BrowserWindow.getAllWindows().length === 0) {
+        if (launchEditor) createEditorWindow();
+        else createWindow();
+      }
     });
   }
 
@@ -172,6 +199,162 @@ function run() {
     });
   }
 
+  async function createEditorShortcut() {
+    if (process.platform !== 'win32' || !app.isPackaged) return;
+    // Tests and docs run with isolated profile data; do not touch the real
+    // Start Menu from those sessions.
+    if (process.env.JUMPCUT_USER_DATA) return;
+
+    const shortcutPath = path.join(
+      app.getPath('appData'),
+      'Microsoft',
+      'Windows',
+      'Start Menu',
+      'Programs',
+      'Jumpcut Editor.lnk',
+    );
+    if (fs.existsSync(shortcutPath)) return;
+    const target = process.execPath;
+    const icon = path.join(process.resourcesPath, 'icon.ico');
+    const script = [
+      "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:JUMPCUT_LNK)",
+      '$s.TargetPath=$env:JUMPCUT_TARGET',
+      '$s.Arguments=$env:JUMPCUT_ARGS',
+      '$s.WorkingDirectory=$env:JUMPCUT_CWD',
+      '$s.IconLocation=$env:JUMPCUT_ICON',
+      "$s.Description='Jumpcut Editor'",
+      '$s.Save()',
+    ].join(';');
+
+    await new Promise((resolve) => {
+      const child = spawn(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script],
+        {
+          windowsHide: true,
+          stdio: 'ignore',
+          env: {
+            ...process.env,
+            JUMPCUT_LNK: shortcutPath,
+            JUMPCUT_TARGET: target,
+            JUMPCUT_ARGS: '--editor',
+            JUMPCUT_CWD: path.dirname(target),
+            JUMPCUT_ICON: icon,
+          },
+        },
+      );
+      const timer = setTimeout(() => {
+        child.kill();
+        resolve();
+      }, 8000);
+      child.once('error', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      child.once('close', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
+  function createEditorWindow() {
+    const isWindows = process.platform === 'win32';
+    const workArea = screen.getPrimaryDisplay().workAreaSize;
+    const width = Math.min(1480, Math.max(1100, workArea.width - 60));
+    const height = Math.min(940, Math.max(720, workArea.height - 60));
+    editorReady = false;
+    editorWin = new BrowserWindow({
+      width,
+      height,
+      minWidth: 1100,
+      minHeight: 720,
+      center: true,
+      show: false,
+      backgroundColor: '#08090b',
+      title: 'Jumpcut Editor',
+      autoHideMenuBar: true,
+      icon: path.join(
+        app.isPackaged ? process.resourcesPath : appRoot,
+        app.isPackaged ? 'icon.ico' : 'build/icon.ico',
+      ),
+      ...(isWindows
+        ? {
+            titleBarStyle: 'hidden',
+            titleBarOverlay: {
+              color: '#08090b',
+              symbolColor: '#c9c9cf',
+              height: 52,
+            },
+          }
+        : {}),
+      webPreferences: {
+        preload: path.join(appRoot, 'electron', 'preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        spellcheck: false,
+        backgroundThrottling: false,
+      },
+    });
+
+    const devUrl = process.env.JUMPCUT_DEV_URL;
+    if (devUrl) {
+      const base = devUrl.endsWith('/') ? devUrl : `${devUrl}/`;
+      editorWin.loadURL(new URL('editor.html', base).toString());
+    } else {
+      editorWin.loadFile(path.join(appRoot, 'dist', 'editor.html'));
+    }
+
+    editorWin.once('ready-to-show', () => {
+      editorWin?.show();
+    });
+    editorWin.webContents.on('did-start-loading', () => {
+      editorReady = false;
+    });
+    editorWin.webContents.on('did-finish-load', () => {
+      editorReady = true;
+      if (editorPayload && editorWin && !editorWin.isDestroyed()) {
+        editorWin.webContents.send('editor:open', editorPayload);
+      }
+    });
+    editorWin.webContents.on('did-fail-load', (_event, code, description, url) => {
+      logError('editor-did-fail-load', `${code} ${description} ${url}`);
+    });
+    editorWin.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https:\/\//i.test(url)) void shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    editorWin.webContents.on('will-navigate', (event, url) => {
+      if (devUrl && url.startsWith(devUrl)) return;
+      event.preventDefault();
+    });
+    editorWin.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+      if (input.key === 'F12' && !app.isPackaged) {
+        editorWin?.webContents.toggleDevTools();
+        event.preventDefault();
+      }
+    });
+    editorWin.on('closed', () => {
+      editorWin = null;
+      editorReady = false;
+      editorExports?.close();
+    });
+  }
+
+  function openEditorWindow(payload = null) {
+    if (payload) editorPayload = payload;
+    if (editorWin && !editorWin.isDestroyed()) {
+      if (editorWin.isMinimized()) editorWin.restore();
+      editorWin.show();
+      editorWin.focus();
+      if (payload && editorReady) editorWin.webContents.send('editor:open', payload);
+      return;
+    }
+    createEditorWindow();
+  }
+
   function focusWindow() {
     if (!win) return;
     if (win.isMinimized()) win.restore();
@@ -237,8 +420,9 @@ function run() {
     });
 
     handle('file:open-dialog', async () => {
-      if (!win) return { ok: true, path: null };
-      const result = await dialog.showOpenDialog(win, {
+      const parent = BrowserWindow.getFocusedWindow() ?? win ?? editorWin;
+      if (!parent) return { ok: true, path: null };
+      const result = await dialog.showOpenDialog(parent, {
         title: 'Open media',
         properties: ['openFile'],
         filters: [
@@ -259,9 +443,10 @@ function run() {
     });
 
     handle('file:save-dialog', async (defaultPath, ext) => {
-      if (!win) return { ok: true, path: null };
+      const parent = BrowserWindow.getFocusedWindow() ?? win ?? editorWin;
+      if (!parent) return { ok: true, path: null };
       const extension = ext === 'webm' ? 'webm' : 'mp4';
-      const result = await dialog.showSaveDialog(win, {
+      const result = await dialog.showSaveDialog(parent, {
         title: 'Export clip',
         defaultPath: typeof defaultPath === 'string' ? defaultPath : undefined,
         filters: [
@@ -339,6 +524,66 @@ function run() {
     handle('media:keyframes', (id) => {
       if (!media) throw new Error('Not ready');
       return { ok: true, ...media.keyframesView(id) };
+    });
+
+    handle('editor:status', () => {
+      if (!editorState) throw new Error('Not ready');
+      return { ok: true, ...editorState.status(), version: app.getVersion() || VERSION };
+    });
+
+    handle('editor:install', async () => {
+      if (!editorState) throw new Error('Not ready');
+      const status = editorState.enable();
+      await createEditorShortcut().catch((error) => {
+        logError('editor-shortcut', error);
+      });
+      return { ok: true, ...status, version: app.getVersion() || VERSION };
+    });
+
+    handle('editor:open', (payload) => {
+      if (!payload || typeof payload.path !== 'string' || !payload.path.trim()) {
+        throw new Error('Open a video first');
+      }
+      openEditorWindow({
+        path: path.resolve(payload.path),
+        time: Number(payload.time) || 0,
+        inPoint: Number.isFinite(Number(payload.inPoint)) ? Number(payload.inPoint) : null,
+        outPoint: Number.isFinite(Number(payload.outPoint)) ? Number(payload.outPoint) : null,
+      });
+      return { ok: true };
+    });
+
+    handle('editor:current', () => ({ ok: true, payload: editorPayload }));
+
+    handle('editor:open-source', async (filePath) => {
+      if (!media) throw new Error('Not ready');
+      if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('No video selected');
+      const result = await media.openAndWarm(filePath);
+      if (result.media.kind !== 'video') {
+        throw new Error('The Editor supports video files only');
+      }
+      const id = result.media.id;
+      return {
+        ok: true,
+        ...result,
+        visuals: media.visualsView(id),
+        keyframes: media.keyframesView(id),
+      };
+    });
+
+    handle('editor:export', (request) => {
+      if (!editorExports) throw new Error('Not ready');
+      return { ok: true, job: editorExports.start(request) };
+    });
+
+    handle('editor:export-status', (jobId) => {
+      if (!editorExports) throw new Error('Not ready');
+      return { ok: true, job: editorExports.status(jobId) };
+    });
+
+    handle('editor:export-cancel', (jobId) => {
+      if (!editorExports) throw new Error('Not ready');
+      return { ok: true, cancelled: editorExports.cancel(jobId) };
     });
 
     handle('recents:list', () => {

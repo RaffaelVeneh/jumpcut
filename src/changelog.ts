@@ -7,6 +7,17 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.5.0',
+    date: '2026-12-11',
+    title: 'Dedicated Editor workspace',
+    items: [
+      'The Editor is a separate window with its own timeline and a clean, larger workspace.',
+      'Cut a selection, split at the playhead, remove kept sections, change speed, and export H.264/AAC MP4.',
+      'The player button installs the already-bundled editor with one click — no second runtime, download, or UAC.',
+      'Video-only and single-source in this release: merge, project save, effects, and audio editing come later.',
+    ],
+  },
+  {
     version: '0.4.3',
     date: '2026-12-11',
     title: 'Audio playback',

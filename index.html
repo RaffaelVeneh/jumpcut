@@ -215,6 +215,10 @@
             <div class="deck-top">
               <div class="media-chips" id="media-chips"></div>
               <div class="deck-tools">
+                <button class="editor-launch" id="btn-editor" title="Open editor (Ctrl+E)">
+                  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>
+                  <span id="editor-launch-label">Open editor</span>
+                </button>
                 <div class="tracks-wrap">
                   <button class="tracks-btn" id="btn-tracks" aria-haspopup="menu" aria-expanded="false" title="Audio and subtitles (T)">
                     <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 14h2m2 0h2m2 0h2" /></svg>
@@ -674,7 +678,7 @@
             <div class="about-hero">
               <img class="about-logo" src="./icon.png" alt="" />
               <div>
-                <b>Jumpcut <span id="about-version">v0.4.3</span></b>
+                <b>Jumpcut <span id="about-version">v0.5.0</span></b>
                 <p>A local-first player for video and audio, with a trimmer for the five-second edit.</p>
               </div>
             </div>
@@ -685,7 +689,7 @@
 
             <div class="about-block">
               <div class="about-block-head">
-                <h3>What’s new in <span id="about-release-version">0.4.3</span></h3>
+                <h3>What’s new in <span id="about-release-version">0.5.0</span></h3>
                 <button class="text-btn" id="btn-full-changelog">Full changelog ↗</button>
               </div>
               <ul class="release-notes" id="about-release-notes"></ul>
@@ -698,7 +702,7 @@
               </div>
               <div class="about-update-row">
                 <div>
-                  <b id="about-update-version">You’re on v0.4.3</b>
+                  <b id="about-update-version">You’re on v0.5.0</b>
                   <small>Updates download the installer from GitHub Releases.</small>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="btn-check-updates">Check for updates</button>
@@ -746,7 +750,7 @@
             </button>
           </header>
           <div class="modal-body">
-            <p class="update-sub" id="update-sub">You’re on v0.4.3. A newer version is available.</p>
+            <p class="update-sub" id="update-sub">You’re on v0.5.0. A newer version is available.</p>
             <div class="update-notes" id="update-notes"></div>
             <div class="update-progress" id="update-progress-wrap" hidden>
               <div class="progress-track"><div class="progress-fill" id="update-progress"></div></div>

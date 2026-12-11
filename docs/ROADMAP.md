@@ -13,6 +13,14 @@ Shipped:
 - Per-folder recents that resume the last watched episode.
 - Editor drawer with Set In, Set Out, Loop, selection handles, keyframes, and export.
 
+## 0.3.1 — Series polish
+
+Shipped:
+
+- Resume the last playback position per file, with `Resume 12:34` on folder cards.
+- Auto-play the next video in the folder queue at end-of-file.
+- Both behaviors are settings under Playback.
+
 ## 0.4.0 — Tracks
 
 Shipped:
@@ -21,11 +29,6 @@ Shipped:
 - Sidecar `.srt`/`.vtt` and embedded text subtitles with automatic sidecar loading.
 - Tracks menu (`T`) with audio and subtitle choices.
 - Subtitle rendering through native WebVTT captions.
-
-Known gaps:
-
-- Image-based subtitle formats (PGS/VobSub).
-- Subtitle export and burning.
 
 ## 0.4.1 — History tabs
 
@@ -51,44 +54,26 @@ Shipped:
 - Audio joins queues, recents, resume, auto-play, and the same transport.
 - Editor hidden for audio; no audio trim/export yet.
 
-## 0.3.1 — Series polish
+## 0.5.0 — Editor MVP
 
 Shipped:
 
-- Resume the last playback position per file, with `Resume 12:34` on folder cards.
-- Auto-play the next video in the folder queue at end-of-file.
-- Both behaviors are settings under Playback.
+- Separate Editor window with a dedicated timeline and export panel.
+- Cut selection, split, remove kept sections, speed, and H.264/AAC export.
+- One-click local activation from the player; same runtime and cache.
+- The quick Edit drawer remains in the player.
 
-## 0.3.x — Player polish
+## 0.5.x — Editor follow-up
 
-- Better folder queue handling for mixed files and trim outputs.
-- Extend recents with a small "episodes" expansion if folder cards need it.
-
-## 0.4.0 — Tracks
-
-Player capabilities:
-
-- Sidecar `.srt` / `.vtt` subtitles and embedded text tracks.
-- Subtitle size/background/sync offset.
-- Audio track picker with a track-aware prepare cache.
-- Subtitles remain player-only for now.
-
-## 0.5.0 — Editor MVP
-
-Keep it projectless and fast:
-
-- Cut / split at the playhead.
-- Merge multiple clips.
-- Speed changes.
-- Simple audio handling.
-- Export without a project timeline or render queue.
-
-The full editor stays a separate mode. The current trim drawer is the seed; it
-can grow into a lightweight editing surface without changing the player.
+- Merge and multi-clip sessions.
+- Project save/restore.
+- Audio-track selection inside the Editor.
+- Audio editing workflow.
+- Undo/redo and timeline zoom.
 
 ## Later
 
-- Timeline zoom and scrolling for long videos.
+- Image-based subtitle formats (PGS/VobSub) and subtitle export.
 - Batch export and a queue.
 - Hardware-accelerated precise encoding.
 - HDR / 10-bit handling.
