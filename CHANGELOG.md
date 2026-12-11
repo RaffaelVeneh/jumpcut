@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1 — 2026-12-11
+
+**Keep the desktop responsive during long editor exports**
+
+- Editor exports now run at **below-normal process priority**, with a maximum of **4 encoder threads** and **2 filter threads**.
+- The editor preview is paused during export, and the player pauses when the Editor opens, so two decoders are not competing with the encoder.
+- Duplicate editor exports are blocked.
+- Export start/finish/error details are logged to `jumpcut.log`.
+- Output format and edit quality are unchanged; long exports take longer but should leave Windows responsive.
+
 ## 0.5.0 — 2026-12-11
 
 **Dedicated Editor workspace**

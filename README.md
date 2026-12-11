@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open a video or audio file.
 >
-> [All releases](../../releases) · [What’s new in 0.5.0](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.5.1](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -81,7 +81,7 @@ The Editor is a separate window with its own timeline and export flow. It opens 
 - The first time, the button says **Install editor**. This is an instant local activation: the editor is already bundled, so there is no download, second Electron runtime, or admin prompt. It creates a per-user **Jumpcut Editor** Start Menu shortcut.
 - Cut a selection, split at the playhead, remove kept sections, or reset.
 - Change speed from 0.5× to 2×.
-- Export H.264 + AAC MP4 with clean re-encoded cuts.
+- Export H.264 + AAC MP4 with clean re-encoded cuts. Exports run at below-normal priority with capped encoder threads, so long exports leave the desktop responsive.
 - The player’s quick **Edit** drawer remains the one-range trim and export tool.
 
 **0.5.0 limits:** one source clip per session, no project save, no merge yet, first audio track only, video sources only. Merge and project sessions are 0.5.x work.

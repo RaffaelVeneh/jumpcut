@@ -271,7 +271,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.5.0';
+let appVersion = '0.5.1';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -1379,6 +1379,10 @@ async function openEditorFromPlayer(): Promise<void> {
     updateEditorLaunchButton();
     showStagePill('Editor workspace installed');
   }
+
+  // The editor has its own decoder; do not leave the player decoding the same
+  // source behind it while an export is about to compete for CPU and GPU.
+  if (!player.paused) player.pause();
 
   const result = await window.jumpcut.openEditor({
     path: media.path,

@@ -7,6 +7,17 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.5.1',
+    date: '2026-12-11',
+    title: 'Keep the desktop responsive during long editor exports',
+    items: [
+      'Editor exports now run below normal priority with a maximum of four encoder threads and two filter threads.',
+      'The player and editor preview are paused during export, and duplicate exports are blocked.',
+      'Export start/finish/error details are written to jumpcut.log for diagnosis.',
+      'This is a resource-starvation fix, not a change to edit quality or output format.',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-11',
     title: 'Dedicated Editor workspace',

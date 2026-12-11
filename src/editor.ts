@@ -81,6 +81,7 @@ let speed = 1;
 let loading = false;
 let dragging = false;
 let exportJob: EditorExportJob | null = null;
+let exportStarting = false;
 let exportSucceeded = false;
 let exportTimer = 0;
 let toastTimer = 0;
@@ -588,48 +589,59 @@ function startExportPolling(jobId: string): void {
 }
 
 function renderExport(): void {
-  const running = exportJob?.status === 'running';
+  const running = exportJob?.status === 'running' || exportStarting;
   ui.exportProgress.hidden = !running;
   ui.exportFill.style.width = `${Math.round(exportJob?.progress ?? 0)}%`;
-  ui.exportStatus.textContent = exportJob?.speed
-    ? `Encoding · ${exportJob.speed}`
-    : 'Encoding MP4…';
+  ui.exportStatus.textContent = exportStarting
+    ? 'Preparing export…'
+    : exportJob?.speed
+      ? `Encoding · ${exportJob.speed}`
+      : 'Encoding MP4…';
   ui.exportPercent.textContent = `${Math.round(exportJob?.progress ?? 0)}%`;
   ui.exportDone.hidden = !exportSucceeded;
+  ui.play.disabled = running;
   ui.exportButton.disabled = !source || segments.length === 0 || loading || running;
   ui.headerExport.disabled = ui.exportButton.disabled;
   ui.exportButton.textContent = running ? 'Exporting…' : 'Export MP4';
 }
 
 async function beginExport(): Promise<void> {
-  if (!source || exportJob) return;
+  if (!source || exportJob || exportStarting) return;
   if (segments.length === 0) {
     showToast('There are no sections left to export.');
     return;
   }
-  const defaultPath = source.path.replace(/\.[^.]+$/, '') + '-edited.mp4';
-  const destination = await window.jumpcut.saveDialog(defaultPath, 'mp4');
-  if (!destination.ok) {
-    showToast(destination.error, 4200);
-    return;
-  }
-  if (!destination.path) return;
-  const result = await window.jumpcut.editorExport({
-    mediaId: source.media.id,
-    segments: segments.map((segment) => ({ start: segment.start, end: segment.end })),
-    speed,
-    outputPath: destination.path,
-  });
-  if (!result.ok) {
-    showToast(result.error, 5200);
-    return;
-  }
-  exportJob = result.job;
-  exportSucceeded = false;
-  ui.exportPath.textContent = '';
-  ui.exportDone.hidden = true;
+  exportStarting = true;
   renderExport();
-  startExportPolling(result.job.id);
+  try {
+    const defaultPath = source.path.replace(/\.[^.]+$/, '') + '-edited.mp4';
+    const destination = await window.jumpcut.saveDialog(defaultPath, 'mp4');
+    if (!destination.ok) {
+      showToast(destination.error, 4200);
+      return;
+    }
+    if (!destination.path) return;
+    // Do not decode the preview while libx264 is working on the same media.
+    ui.video.pause();
+    const result = await window.jumpcut.editorExport({
+      mediaId: source.media.id,
+      segments: segments.map((segment) => ({ start: segment.start, end: segment.end })),
+      speed,
+      outputPath: destination.path,
+    });
+    if (!result.ok) {
+      showToast(result.error, 5200);
+      return;
+    }
+    exportJob = result.job;
+    exportSucceeded = false;
+    ui.exportPath.textContent = '';
+    ui.exportDone.hidden = true;
+    startExportPolling(result.job.id);
+  } finally {
+    exportStarting = false;
+    renderExport();
+  }
 }
 
 async function cancelExport(): Promise<void> {

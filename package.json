@@ -1,6 +1,6 @@
 {
   "name": "jumpcut",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "A fast desktop media player with a quick trimmer and dedicated cut editor.",
   "author": "Raffael Vincent (https://vincentrafnh.dev/)",

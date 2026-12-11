@@ -63,6 +63,14 @@ Shipped:
 - One-click local activation from the player; same runtime and cache.
 - The quick Edit drawer remains in the player.
 
+## 0.5.1 — Editor export safety
+
+Shipped:
+
+- Below-normal export priority and capped encoder/filter threads.
+- Player and preview pause during export; duplicate exports blocked.
+- Export lifecycle logging.
+
 ## 0.5.x — Editor follow-up
 
 - Merge and multi-clip sessions.

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { ffmpegPath, ffprobePath } from './paths.mjs';
 import { parseRate } from './util.mjs';
@@ -291,11 +292,21 @@ function parseProgressTime(key, value) {
  * Run ffmpeg while reporting progress. ffmpeg's `-progress pipe:1` output is
  * parsed into { seconds, percent, speed }.
  */
-export function runFfmpeg(args, { duration = 0, signal, onProgress } = {}) {
+export function runFfmpeg(
+  args,
+  { duration = 0, signal, onProgress, lowPriority = false } = {},
+) {
   return new Promise((resolve, reject) => {
     let child;
     try {
       child = spawnProcess(ffmpegPath(), args, { signal });
+      if (lowPriority && child.pid) {
+        try {
+          os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+        } catch {
+          /* priority is best-effort */
+        }
+      }
     } catch (err) {
       reject(err);
       return;

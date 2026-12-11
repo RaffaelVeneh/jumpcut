@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { AbortError, runFfmpeg } from './ffmpeg.mjs';
+import { logError } from './log.mjs';
 import { commitPartialFile, uniquePath } from './util.mjs';
 
 function cleanError(stderr = '', fallback = 'The export failed') {
@@ -88,6 +90,9 @@ export class EditorExportService {
   }
 
   start({ mediaId, segments, speed, outputPath } = {}) {
+    for (const existing of this.jobs.values()) {
+      if (existing.status === 'running') throw new Error('An editor export is already running');
+    }
     const entry = this.media.getEntry(mediaId);
     if (!entry) throw new Error('Open a video in the editor before exporting');
     if (entry.info.kind === 'audio') throw new Error('The editor exports video files');
@@ -121,6 +126,11 @@ export class EditorExportService {
     const partial = `${finalDestination}.jumpcut-part.mp4`;
     const outputDuration = normalized.reduce((sum, segment) => sum + (segment.end - segment.start), 0) / rate;
     const { graph, videoLabel, audioLabel } = buildGraph(normalized, rate, entry.info.hasAudio);
+    // A 15-minute 1200p export with libx264's default thread count can saturate
+    // every core and make the rest of the desktop unresponsive. Keep the editor
+    // export deliberately modest; it is still a background task.
+    const threads = Math.max(2, Math.min(4, Math.floor(os.cpus().length / 2)));
+    const filterThreads = Math.min(2, threads);
 
     const args = [
       '-hide_banner',
@@ -128,12 +138,15 @@ export class EditorExportService {
       '-y',
       '-progress', 'pipe:1',
       '-nostats',
+      '-filter_threads', String(filterThreads),
+      '-filter_complex_threads', String(filterThreads),
       '-i', entry.info.path,
       '-filter_complex', graph,
       '-map', videoLabel,
     ];
     if (entry.info.hasAudio) args.push('-map', audioLabel);
     args.push(
+      '-threads', String(threads),
       '-c:v', 'libx264',
       '-preset', 'veryfast',
       '-crf', '20',
@@ -158,10 +171,15 @@ export class EditorExportService {
 
     const controller = new AbortController();
     this.controllers.set(id, controller);
+    logError(
+      'editor-export:start',
+      `${path.basename(entry.info.path)} · ${normalized.length} section(s) · ${rate}× · ${threads} threads`,
+    );
 
     void runFfmpeg(args, {
       duration: outputDuration,
       signal: controller.signal,
+      lowPriority: true,
       onProgress: ({ percent, speed: encodeSpeed }) => {
         job.progress = percent;
         job.speed = encodeSpeed;
@@ -175,6 +193,7 @@ export class EditorExportService {
         job.status = 'done';
         job.progress = 100;
         job.size = stat.size;
+        logError('editor-export:done', `${path.basename(job.outPath)} · ${(stat.size / 1024 / 1024).toFixed(1)} MB`);
       })
       .catch((error) => {
         this.controllers.delete(id);
@@ -186,6 +205,7 @@ export class EditorExportService {
         job.status = error instanceof AbortError ? 'cancelled' : 'error';
         job.progress = 0;
         job.error = error instanceof AbortError ? 'Export cancelled' : cleanError(error.stderr, error.message);
+        if (job.status === 'error') logError('editor-export:error', job.error);
       });
 
     return jobView(job);
