@@ -38,31 +38,27 @@ function normalizeSegments(segments, duration) {
 }
 
 function buildGraph(segments, speed, hasAudio) {
-  const graph = [];
-  for (const [index, segment] of segments.entries()) {
-    graph.push(
-      `[0:v]trim=start=${segment.start.toFixed(3)}:end=${segment.end.toFixed(3)},setpts=PTS-STARTPTS[v${index}]`,
-    );
-    if (hasAudio) {
-      graph.push(
-        `[0:a]atrim=start=${segment.start.toFixed(3)}:end=${segment.end.toFixed(3)},asetpts=PTS-STARTPTS[a${index}]`,
-      );
-    }
+  // Do not build one trim branch per section and feed them into concat. The
+  // concat filter can queue the later branches in memory while the first one is
+  // still being encoded; on a 15-minute source that can consume the machine.
+  // Select the kept source intervals in one pass, then rebuild timestamps.
+  const expression = segments
+    .map((segment) => `between(t,${segment.start.toFixed(3)},${segment.end.toFixed(3)})`)
+    .join('+');
+  const graph = [
+    `[0:v]select='${expression}',setpts=N/FRAME_RATE/TB[vsel]`,
+  ];
+  if (hasAudio) {
+    graph.push(`[0:a]aselect='${expression}',asetpts=N/SR/TB[asel]`);
   }
-  const pairs = segments
-    .map((_, index) => (hasAudio ? `[v${index}][a${index}]` : `[v${index}]`))
-    .join('');
-  graph.push(
-    `${pairs}concat=n=${segments.length}:v=1:a=${hasAudio ? 1 : 0}[vc]${hasAudio ? '[ac]' : ''}`,
-  );
 
-  let videoLabel = '[vc]';
-  let audioLabel = '[ac]';
+  let videoLabel = '[vsel]';
+  let audioLabel = '[asel]';
   if (speed !== 1) {
-    graph.push(`[vc]setpts=PTS/${speed}[vout]`);
+    graph.push(`[vsel]setpts=PTS/${speed}[vout]`);
     videoLabel = '[vout]';
     if (hasAudio) {
-      graph.push(`[ac]atempo=${speed}[aout]`);
+      graph.push(`[asel]atempo=${speed}[aout]`);
       audioLabel = '[aout]';
     }
   }

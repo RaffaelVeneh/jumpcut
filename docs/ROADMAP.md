@@ -63,6 +63,13 @@ Shipped:
 - One-click local activation from the player; same runtime and cache.
 - The quick Edit drawer remains in the player.
 
+## 0.5.2 — Editor export memory fix
+
+Shipped:
+
+- Replaced per-section trim + concat with a single streaming select pass.
+- Bounded memory on long multi-section exports (0.52 GB peak on 14-minute 1200p test).
+
 ## 0.5.1 — Editor export safety
 
 Shipped:

@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open a video or audio file.
 >
-> [All releases](../../releases) · [What’s new in 0.5.1](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.5.2](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 

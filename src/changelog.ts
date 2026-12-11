@@ -7,6 +7,16 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.5.2',
+    date: '2026-12-11',
+    title: 'Fix the Editor export memory spike',
+    items: [
+      'Root cause: the old Editor graph built one trim branch per section into FFmpeg concat, which can queue later sections in memory while the first is encoded.',
+      'The export now selects kept intervals in one streaming pass and rebuilds timestamps, so memory stays bounded.',
+      'Measured peak on a 14-minute 1920×1200 multi-section export: about 0.52 GB, stable through 100%.',
+    ],
+  },
+  {
     version: '0.5.1',
     date: '2026-12-11',
     title: 'Keep the desktop responsive during long editor exports',

@@ -15,7 +15,7 @@ import { logError } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
 import { isMediaExtension, safeFileName, uniquePath } from './lib/util.mjs';
 
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 
 // Isolated profiles (tests, portable builds) must be applied before the
 // single-instance lock, otherwise they would collide with an installed copy.

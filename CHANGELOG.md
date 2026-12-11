@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2 — 2026-12-11
+
+**Fix the Editor export memory spike**
+
+- **Root cause:** the Editor built one `trim` branch per kept section and fed them into FFmpeg's `concat` filter. For long sources, later sections can queue frames in memory while the first section is encoded, causing the RAM spike and desktop freeze.
+- The export now uses a single `select`/`aselect` pass over the source and rebuilds timestamps. No per-section frame queues.
+- Measured peak on a 14-minute 1920×1200 multi-section export: **about 0.52 GB**, stable through 100%.
+- The 0.5.1 priority/thread caps, preview pause, duplicate-export guard, and export logging remain.
+
 ## 0.5.1 — 2026-12-11
 
 **Keep the desktop responsive during long editor exports**
