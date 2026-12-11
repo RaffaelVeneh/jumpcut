@@ -82,6 +82,11 @@ const ui = {
   stage: byId('stage'),
   stageFrame: byId('stage-frame'),
   stagePlaceholder: byId('stage-placeholder'),
+  audioStage: byId('audio-stage'),
+  audioKicker: byId('audio-kicker'),
+  audioTitle: byId('audio-title'),
+  audioArtist: byId('audio-artist'),
+  audioDetail: byId('audio-detail'),
   video: byId<HTMLVideoElement>('video'),
   subtitleTrack: byId<HTMLTrackElement>('subtitle-track'),
   bigPlay: byId<HTMLButtonElement>('big-play'),
@@ -263,7 +268,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.4.2';
+let appVersion = '0.4.3';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -303,6 +308,7 @@ const player = new Player(ui.video, {
     } else if (settings.get().autoHideControls) {
       hideControlsNow();
     }
+    updateAudioStage();
     updateBigPlay();
   },
   onReady() {
@@ -461,6 +467,7 @@ async function init(): Promise<void> {
       media: media
         ? {
             id: media.id,
+            kind: media.kind,
             name: media.name,
             path: media.path,
             duration: media.duration,
@@ -624,13 +631,19 @@ function applyMedia(data: OpenData): void {
   ui.app.dataset.screen = 'workspace';
   ui.home.hidden = true;
   ui.workspace.hidden = false;
+  const isAudio = media.kind === 'audio';
+  ui.workspace.classList.toggle('is-audio', isAudio);
+  ui.editButton.hidden = isAudio;
   ui.titleFile.hidden = false;
   ui.titleDivider.hidden = false;
   ui.titleFileName.textContent = media.name;
   ui.titleFile.title = media.path;
-  ui.titleFileMeta.textContent = `${formatCodec(media.videoCodec)} · ${formatResolution(media.width, media.height)} · ${formatTime(media.duration, false)}`;
+  ui.titleFileMeta.textContent = isAudio
+    ? `${formatCodec(media.audioCodec)} · Audio · ${formatTime(media.duration, false)}`
+    : `${formatCodec(media.videoCodec)} · ${formatResolution(media.width, media.height)} · ${formatTime(media.duration, false)}`;
   document.title = `${media.name} — Jumpcut`;
 
+  updateAudioStage();
   updateMediaChips();
   updateBigPlay();
   refreshKeyframes(media.id);
@@ -652,17 +665,22 @@ function applyMedia(data: OpenData): void {
   }
   if (data.prepare?.status === 'error' || data.prepare?.status === 'cancelled') {
     showError(
-      'We couldn’t prepare this video.',
-      data.prepare.error || 'Try converting it to H.264 instead.',
-      true,
+      isAudio ? 'We couldn’t prepare this audio.' : 'We couldn’t prepare this video.',
+      data.prepare.error
+        || (isAudio
+          ? 'Jumpcut could not make a playable AAC copy of this file.'
+          : 'Try converting it to H.264 instead.'),
+      !isAudio,
     );
     refreshVisuals(media.id);
     return;
   }
   showError(
-    'This video is not ready yet.',
-    'Jumpcut did not get a playable stream back. Try converting it to H.264.',
-    true,
+    isAudio ? 'This audio is not ready yet.' : 'This video is not ready yet.',
+    isAudio
+      ? 'Jumpcut did not get a playable audio stream back.'
+      : 'Jumpcut did not get a playable stream back. Try converting it to H.264.',
+    !isAudio,
   );
 }
 
@@ -687,7 +705,7 @@ function watchPrepare(id: string): void {
     const result = await window.jumpcut.prepareStatus(id);
     if (prepareWatchId !== id) return;
     if (!result.ok) {
-      showError('Preparation stopped.', result.error, true);
+      showError('Preparation stopped.', result.error, media?.kind !== 'audio');
       return;
     }
     prepare = result.prepare;
@@ -714,23 +732,41 @@ function watchPrepare(id: string): void {
           kind: 'prepared',
         });
       } else {
-        showError('The prepared file is missing.', 'Try converting this video to H.264.', true);
+        showError(
+          'The prepared file is missing.',
+          media?.kind === 'audio'
+            ? 'Jumpcut could not make a playable AAC copy of this file.'
+            : 'Try converting this video to H.264.',
+          media?.kind !== 'audio',
+        );
       }
       return;
     }
     if (prepare.status === 'error') {
       stopPrepareWatch();
-      showError('We couldn’t prepare this video.', prepare.error || 'The preparation failed.', true);
+      showError(
+        media?.kind === 'audio' ? 'We couldn’t prepare this audio.' : 'We couldn’t prepare this video.',
+        prepare.error || 'The preparation failed.',
+        media?.kind !== 'audio',
+      );
       return;
     }
     if (prepare.status === 'cancelled') {
       stopPrepareWatch();
-      showConsent();
+      if (media?.kind === 'audio') {
+        showError('Audio preparation stopped.', 'Try opening the file again.', false);
+      } else {
+        showConsent();
+      }
       return;
     }
     if (prepare.status === 'idle') {
       stopPrepareWatch();
-      showConsent();
+      if (media?.kind === 'audio') {
+        showError('This audio is not ready yet.', 'Jumpcut could not make a playable copy.', false);
+      } else {
+        showConsent();
+      }
     }
   };
 
@@ -794,7 +830,11 @@ function showPrepareRunning(state: PrepareState): void {
   ui.prepareActions.hidden = true;
   ui.prepareNote.hidden = true;
 
-  if (state.mode === 'transcode') {
+  if (media?.kind === 'audio') {
+    ui.prepareKicker.textContent = 'Preparing audio';
+    ui.prepareTitle.textContent = 'Getting this audio ready…';
+    ui.prepareSub.textContent = 'Making a cached AAC copy for playback. This format is not played directly by the browser.';
+  } else if (state.mode === 'transcode') {
     ui.prepareKicker.textContent = 'One-time conversion';
     ui.prepareTitle.textContent = 'Converting to H.264…';
     ui.prepareSub.textContent = 'Jumpcut is making a cached H.264 copy. Playback and trimming stay instant after this finishes.';
@@ -1156,27 +1196,54 @@ function toggleTracksMenu(): void {
   showControls();
 }
 
+function updateAudioStage(): void {
+  const audio = media?.kind === 'audio';
+  ui.audioStage.hidden = !audio;
+  ui.audioStage.classList.toggle('is-playing', audio && !player.paused);
+  if (!audio || !media) return;
+  const ext = media.path.split('.').pop()?.toUpperCase() ?? 'AUDIO';
+  const title = media.title || media.name.replace(/\.[^.]+$/, '');
+  const artist = [media.artist, media.album].filter(Boolean).join(' · ') || 'Local audio';
+  ui.audioKicker.textContent = `AUDIO · ${ext}`;
+  ui.audioTitle.textContent = title;
+  ui.audioArtist.textContent = artist;
+  ui.audioDetail.textContent = [
+    formatCodec(media.audioCodec),
+    `${media.audioChannels || 2} ch`,
+    media.audioSampleRate ? `${Math.round(media.audioSampleRate / 1000)} kHz` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function updateMediaChips(): void {
   ui.mediaChips.replaceChildren();
   if (!media) return;
-  const ext = media.path.split('.').pop()?.toUpperCase() ?? 'VIDEO';
-  const chips = [
-    ext,
-    formatCodec(media.videoCodec),
-    formatResolution(media.width, media.height),
-    formatFps(media.fps),
-  ];
-  if (media.audioCodec) {
-    chips.push(
-      `${formatCodec(media.audioCodec)}${media.audioChannels > 2 ? ` ${media.audioChannels}ch` : ''}`,
-    );
-  }
-  chips.push(formatBytes(media.size));
+  const ext = media.path.split('.').pop()?.toUpperCase() ?? (media.kind === 'audio' ? 'AUDIO' : 'VIDEO');
+  const chips =
+    media.kind === 'audio'
+      ? [
+          ext,
+          formatCodec(media.audioCodec),
+          `${media.audioChannels || 2} ch`,
+          media.audioSampleRate ? `${Math.round(media.audioSampleRate / 1000)} kHz` : '',
+          formatBytes(media.size),
+        ]
+      : [
+          ext,
+          formatCodec(media.videoCodec),
+          formatResolution(media.width, media.height),
+          formatFps(media.fps),
+          ...(media.audioCodec
+            ? [`${formatCodec(media.audioCodec)}${media.audioChannels > 2 ? ` ${media.audioChannels}ch` : ''}`]
+            : []),
+          formatBytes(media.size),
+        ];
   if (media.isHdr) chips.push('HDR');
   if (playback?.kind === 'prepared') chips.push('OPTIMIZED');
   else if (media.plan.mode === 'transcode') chips.push('NEEDS CONVERT');
   else if (media.plan.mode !== 'direct') chips.push('OPTIMIZING');
-  for (const chip of chips) {
+  for (const chip of chips.filter(Boolean)) {
     const span = document.createElement('span');
     span.className = 'media-chip';
     span.textContent = chip;
@@ -1256,13 +1323,18 @@ function setEditorMode(active: boolean): void {
   applyLoopState();
 }
 
-function openEditor(): void {
+function openEditor(): boolean {
   if (!media) {
     toast('Open a video first.');
-    return;
+    return false;
+  }
+  if (media.kind === 'audio') {
+    toast('The Editor supports video files. Audio playback is available now; audio trimming comes later.');
+    return false;
   }
   closeTracksMenu();
   if (!trimPanel.isOpen) trimPanel.open();
+  return true;
 }
 
 function closeEditor(): void {
@@ -1290,6 +1362,10 @@ function togglePlay(): void {
 
 function stepFrame(direction: -1 | 1): void {
   if (!playback) return;
+  if (media?.kind === 'audio') {
+    jump(direction);
+    return;
+  }
   player.stepFrame(direction);
   showStagePill(direction > 0 ? 'Next frame' : 'Previous frame');
 }
@@ -2093,7 +2169,7 @@ function renderRecents(): void {
     } else {
       const folder = item as RecentFolder;
       const resumeLabel = point ? `Resume ${formatTime(point.time, false)}` : folder.name;
-      meta.textContent = `${folder.count} ${folder.count === 1 ? 'video' : 'videos'} · ${resumeLabel}`;
+      meta.textContent = `${folder.count} ${folder.count === 1 ? 'file' : 'files'} · ${resumeLabel}`;
     }
     copy.append(name, meta);
 
@@ -2162,6 +2238,9 @@ async function goHome(): Promise<void> {
   audioTracks = [];
   subtitleTracks = [];
   renderTracksMenu();
+  ui.workspace.classList.remove('is-audio');
+  ui.audioStage.hidden = true;
+  ui.editButton.hidden = false;
   media = null;
   folderQueue = null;
   updateQueueUi();
@@ -2413,20 +2492,17 @@ function onKeyDown(event: KeyboardEvent): void {
     case 'i':
     case 'I':
       event.preventDefault();
-      openEditor();
-      setInAt(player.currentTime);
+      if (openEditor()) setInAt(player.currentTime);
       break;
     case 'o':
     case 'O':
       event.preventDefault();
-      openEditor();
-      setOutAt(player.currentTime);
+      if (openEditor()) setOutAt(player.currentTime);
       break;
     case 'r':
     case 'R':
       event.preventDefault();
-      openEditor();
-      toggleLoop();
+      if (openEditor()) toggleLoop();
       break;
     case 'e':
     case 'E':

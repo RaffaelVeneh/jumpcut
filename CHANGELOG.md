@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.3 — 2026-12-11
+
+**Audio playback**
+
+- **Audio files open in Jumpcut** — MP3, M4A/AAC, FLAC, WAV, OGG and Opus play directly. Other formats convert to a cached AAC/M4A copy.
+- **Dedicated audio stage** — title/artist/album metadata when present, format details, and an animated level indicator.
+- **Same player behavior** — waveform timeline, resume, folder queue, previous/next, auto-play, speed, volume, fullscreen, and recents.
+- **Editor stays hidden** — video trimming is unchanged; audio trim/export is a separate future step.
+- **File picker/queue** now includes audio extensions.
+
 ## 0.4.2 — 2026-12-11
 
 **Subtitle size, background, and delay**

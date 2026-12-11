@@ -34,8 +34,8 @@ The smoke test launches Electron with Playwright and writes screenshots to
 `screenshots/` (gitignored). It covers direct MP4 playback, configurable jumps,
 auto-hide, the player/editor split, folder queues, Files/Folders recents, resume
 and auto-play, audio-track switching, sidecar/embedded subtitles, the
-skip-button context menu, About, fast and precise trims, MKV remuxing, and the
-FFV1 conversion path.
+skip-button context menu, About, fast and precise trims, MKV remuxing, audio
+playback/conversion, and the FFV1 conversion path.
 
 `test:update` points the app at a local mock GitHub release feed and verifies
 the update prompt, remind-later, about status, manual check, and skip-version
@@ -77,9 +77,12 @@ in `test-media/` if needed.
 - `plan.mjs` decides between **direct**, **remux**, **remux-audio**, and
   **transcode**. Direct playback sends the original file; remux copies the
   compressed streams; only transcode decodes the video.
-- `folders.mjs` builds the natural-sorted sibling queue. `recents.mjs` keeps
-  per-file history plus one folder entry per directory, and migrates older
-  file-only or folder-only recents into both lists.
+- `folders.mjs` builds the natural-sorted sibling queue across video and audio.
+  `recents.mjs` keeps per-file history plus one folder entry per directory, and
+  migrates older file-only or folder-only recents into both lists.
+- Audio-only files use the same probe/plan/prepare pipeline. Unsupported audio
+  gets a cached AAC/M4A copy; visuals generate a waveform without thumbnails,
+  and the editor is hidden for audio.
 - `subtitles.mjs` finds sidecar SRT/VTT files and extracts embedded text tracks
   to WebVTT on demand. The renderer converts SRT locally and uses a native
   `<track>` for captions.

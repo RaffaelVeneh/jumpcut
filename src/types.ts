@@ -33,6 +33,11 @@ export interface SubtitleTrack {
 
 export interface MediaInfo {
   id: string;
+  kind: 'video' | 'audio';
+  hasVideo: boolean;
+  title: string;
+  artist: string;
+  album: string;
   path: string;
   name: string;
   dir: string;
@@ -50,6 +55,7 @@ export interface MediaInfo {
   isHdr: boolean;
   audioCodec: string | null;
   audioChannels: number;
+  audioSampleRate: number;
   hasAudio: boolean;
   audioTracks: AudioTrack[];
   audioOrdinal: number;

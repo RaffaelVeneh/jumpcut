@@ -49,20 +49,20 @@
               <p class="eyebrow"><span class="dot"></span> Player + trimmer for the five-second edit</p>
               <h1>Cut the wait.<br /><span class="accent">Keep the frames.</span></h1>
               <p class="lede">
-                Open an MP4 or MKV and start trimming almost instantly. No project setup, no render queue,
-                no ten-minute launch sequence.
+                Open a video or audio file and start watching instantly. Trim video without a project setup,
+                render queue, or ten-minute launch sequence.
               </p>
               <div class="hero-actions">
                 <button class="btn btn-primary btn-lg" id="btn-open-hero">
                   <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-                  Open video
+                  Open file
                 </button>
                 <span class="drop-hint">or drop a file anywhere</span>
               </div>
               <div class="hero-badges">
                 <span>MP4</span><span>MKV</span><span>MOV</span><span>WEBM</span>
                 <span class="badge-sep"></span>
-                <span>H.264</span><span>H.265</span>
+                <span>MP3</span><span>M4A</span><span>FLAC</span><span>WAV</span>
                 <span class="badge-sep"></span>
                 <span>Lossless cuts</span>
               </div>
@@ -146,11 +146,26 @@
                 <track id="subtitle-track" kind="subtitles" />
               </video>
 
+              <div class="audio-stage" id="audio-stage" hidden>
+                <div class="audio-art" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M9 18V6l10-2v12" />
+                    <circle cx="6.5" cy="18" r="2.5" />
+                    <circle cx="16.5" cy="16" r="2.5" />
+                  </svg>
+                </div>
+                <p class="audio-kicker" id="audio-kicker">AUDIO</p>
+                <h2 class="audio-title" id="audio-title"></h2>
+                <p class="audio-artist" id="audio-artist"></p>
+                <p class="audio-detail" id="audio-detail"></p>
+                <div class="audio-eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+              </div>
+
               <div class="stage-placeholder" id="stage-placeholder">
                 <span class="placeholder-mark">
                   <svg viewBox="0 0 24 24" fill="none"><path d="M9 6.5v11L18 12 9 6.5Z" fill="currentColor" /></svg>
                 </span>
-                <p>Load a video to begin</p>
+                <p>Load a video or audio file</p>
               </div>
 
               <div class="prepare-overlay" id="prepare-overlay" hidden>
@@ -331,7 +346,7 @@
             <svg viewBox="0 0 24 24"><path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M4 16v3h16v-3" /></svg>
           </div>
           <h2>Drop to play</h2>
-          <p>MP4, MKV, MOV, WEBM and more</p>
+          <p>MP4, MKV, MOV, WEBM, MP3, M4A, FLAC, WAV and more</p>
         </div>
       </div>
 
@@ -659,8 +674,8 @@
             <div class="about-hero">
               <img class="about-logo" src="./icon.png" alt="" />
               <div>
-                <b>Jumpcut <span id="about-version">v0.4.2</span></b>
-                <p>A local-first video player and trimmer for the five-second edit.</p>
+                <b>Jumpcut <span id="about-version">v0.4.3</span></b>
+                <p>A local-first player for video and audio, with a trimmer for the five-second edit.</p>
               </div>
             </div>
             <p class="about-note">
@@ -670,7 +685,7 @@
 
             <div class="about-block">
               <div class="about-block-head">
-                <h3>What’s new in <span id="about-release-version">0.4.2</span></h3>
+                <h3>What’s new in <span id="about-release-version">0.4.3</span></h3>
                 <button class="text-btn" id="btn-full-changelog">Full changelog ↗</button>
               </div>
               <ul class="release-notes" id="about-release-notes"></ul>
@@ -683,7 +698,7 @@
               </div>
               <div class="about-update-row">
                 <div>
-                  <b id="about-update-version">You’re on v0.4.2</b>
+                  <b id="about-update-version">You’re on v0.4.3</b>
                   <small>Updates download the installer from GitHub Releases.</small>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="btn-check-updates">Check for updates</button>
@@ -731,7 +746,7 @@
             </button>
           </header>
           <div class="modal-body">
-            <p class="update-sub" id="update-sub">You’re on v0.4.2. A newer version is available.</p>
+            <p class="update-sub" id="update-sub">You’re on v0.4.3. A newer version is available.</p>
             <div class="update-notes" id="update-notes"></div>
             <div class="update-progress" id="update-progress-wrap" hidden>
               <div class="progress-track"><div class="progress-fill" id="update-progress"></div></div>

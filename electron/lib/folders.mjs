@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isVideoExtension } from './util.mjs';
+import { isMediaExtension } from './util.mjs';
 
 /** Natural order so episodes 1, 2, 10 stay in order. */
 export function naturalCompare(a, b) {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 }
 
-/** Video files directly inside one folder, naturally sorted. */
-export function listFolderVideos(dir) {
+/** Video and audio files directly inside one folder, naturally sorted. */
+export function listFolderMedia(dir) {
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -16,7 +16,7 @@ export function listFolderVideos(dir) {
     return [];
   }
   return entries
-    .filter((entry) => entry.isFile() && isVideoExtension(entry.name))
+    .filter((entry) => entry.isFile() && isMediaExtension(entry.name))
     .map((entry) => ({
       name: entry.name,
       path: path.join(dir, entry.name),
@@ -28,7 +28,7 @@ export function listFolderVideos(dir) {
 export function folderQueue(filePath) {
   const target = path.resolve(filePath);
   const dir = path.dirname(target);
-  const files = listFolderVideos(dir);
+  const files = listFolderMedia(dir);
   const index = files.findIndex((file) => file.path.toLowerCase() === target.toLowerCase());
   return {
     dir,

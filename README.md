@@ -1,14 +1,14 @@
 # Jumpcut
 
-**Open. Cut. Done.** A fast Windows video player with a built-in trimmer, made for the five-second edit.
+**Open. Cut. Done.** A fast Windows media player with a built-in video trimmer, made for the five-second edit.
 
 > ## [⬇ Download Jumpcut for Windows](../../releases/latest/download/Jumpcut-Setup.exe)
 >
 > **Windows 10/11 x64 · ≈ 158 MB · everything included**
 >
-> No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
+> No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open a video or audio file.
 >
-> [All releases](../../releases) · [What’s new in 0.4.2](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.4.3](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -26,7 +26,8 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 
 ## What you get
 
-- **Instant-ish playback.** MP4/H.264 plays directly. MKV is repackaged to MP4 with a stream copy, cached, and ready in a moment.
+- **Video and audio playback.** MP4/H.264 plays directly. MP3, M4A/AAC, FLAC, WAV, OGG and Opus play with an audio stage, waveform, metadata, and the same resume/queue controls.
+- **Instant-ish playback.** MKV is repackaged to MP4 with a stream copy, cached, and ready in a moment.
 - **Player first, editor when you need it.** Watch in a clean transport; press **Edit** to get Set In/Out, Loop, selection handles, and export. No project or render queue.
 - **Folder queue.** Opening one file builds a natural-sorted queue for the rest of the folder. Previous/next buttons and `PageUp`/`PageDown` move through a series without reopening folders.
 - **Resume and auto-play.** Jumpcut remembers where you stopped in each file, shows that position on folder cards, and can start the next video automatically when one ends. Both are toggles in Settings.
@@ -56,6 +57,8 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 
 ![Audio tracks and subtitles menu](docs/screenshots/tracks.png)
 
+![Audio player stage](docs/screenshots/audio.png)
+
 ![About Jumpcut](docs/screenshots/about.png)
 
 ## Trim modes
@@ -80,6 +83,7 @@ Exports never overwrite an existing file, even if another process creates that n
 | FFV1, ProRes, MPEG-2, other codecs | One-time H.264 conversion, cached |
 | Multiple audio tracks | Choose any track from **Tracks**. Other tracks are prepared with a fast remux; exports keep every audio track |
 | Subtitles | Matching sidecar `.srt`/`.vtt` and embedded text tracks are supported; image subtitles are not |
+| Audio-only | MP3, M4A/AAC, FLAC, WAV, OGG/Opus play directly; other audio formats are converted to a cached AAC/M4A copy |
 
 **Export:** MP4 for H.264/H.265 sources, WebM for VP8/VP9/AV1 sources. Video is copied in fast mode; incompatible audio is converted to AAC (MP4) or Opus (WebM). Precise mode writes H.264 + AAC MP4.
 
@@ -129,6 +133,7 @@ Automatic checks can be disabled in **Settings → Playback → Check for update
 
 - Windows x64 only for now.
 - Subtitles cover text sidecars and text streams; image subtitles (PGS/VobSub) are not supported. Exports keep all audio tracks but do not include subtitles.
+- Audio files are playback-only for now. Audio trimming/export is planned separately; the Editor stays hidden for audio.
 - Fast copy is keyframe-aligned by design; use precise mode when the exact first frame matters.
 - Precise export uses the `libx264` software encoder; hardware encoding is a future optimization.
 - HEVC playback depends on the platform decoder; Jumpcut falls back to conversion when it fails.

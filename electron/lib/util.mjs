@@ -108,6 +108,14 @@ export function isVideoExtension(filePath) {
   return /\.(mp4|m4v|mkv|mov|webm|avi|wmv|flv|mpg|mpeg|m2ts|mts|ts|ogv|3gp)$/i.test(filePath);
 }
 
+export function isAudioExtension(filePath) {
+  return /\.(mp3|m4a|m4b|aac|flac|wav|wave|ogg|oga|opus|wma|aiff|aif|ape|mka|caf|alac)$/i.test(filePath);
+}
+
+export function isMediaExtension(filePath) {
+  return isVideoExtension(filePath) || isAudioExtension(filePath);
+}
+
 /** Splits "30000/1001" into a number, with a sane fallback. */
 export function parseRate(value, fallback = 30) {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;

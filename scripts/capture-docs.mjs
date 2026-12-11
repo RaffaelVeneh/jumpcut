@@ -44,11 +44,11 @@ const feed = http.createServer((_request, response) => {
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(
     JSON.stringify({
-      tag_name: 'v0.4.2',
-      name: 'Jumpcut 0.4.2',
-      body: 'Subtitle size, background, and delay controls.',
+      tag_name: 'v0.4.3',
+      name: 'Jumpcut 0.4.3',
+      body: 'Audio playback with a dedicated audio stage.',
       published_at: new Date().toISOString(),
-      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.4.2',
+      html_url: 'https://github.com/RaffaelVeneh/jumpcut/releases/tag/v0.4.3',
       assets: [],
     }),
   );
@@ -58,6 +58,7 @@ await new Promise((resolve) => feed.listen(0, '127.0.0.1', resolve));
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-docs-'));
 const tracksDemo = path.join(userData, 'demo-tracks.mp4');
 const tracksSrt = path.join(userData, 'demo-tracks.en.srt');
+const audioDemo = path.join(userData, 'demo-audio.mp3');
 const tracksBuild = spawnSync(
   ffmpeg,
   [
@@ -77,6 +78,21 @@ fs.writeFileSync(
   tracksSrt,
   '1\n00:00:00,500 --> 00:00:08,000\nA five-second edit, with subtitles.\n\n2\n00:00:08,000 --> 00:00:18,000\nPress T to switch audio and subtitles.\n',
 );
+const audioBuild = spawnSync(
+  ffmpeg,
+  [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-i', demo,
+    '-vn', '-map', '0:a:0',
+    '-c:a', 'libmp3lame', '-b:a', '192k',
+    '-metadata', 'title=Cut the Wait',
+    '-metadata', 'artist=Jumpcut',
+    '-metadata', 'album=Demo',
+    audioDemo,
+  ],
+  { stdio: 'inherit' },
+);
+if (audioBuild.status !== 0) process.exit(audioBuild.status ?? 1);
 const env = {
   ...process.env,
   JUMPCUT_USER_DATA: userData,
@@ -170,6 +186,23 @@ try {
   await page.waitForSelector('#tracks-menu:not([hidden])');
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(shots, 'tracks.png') });
+
+  await page.evaluate((file) => window.__jumpcut?.openPath(file), audioDemo);
+  await page.waitForFunction(
+    () => window.__jumpcut?.getState().media?.kind === 'audio' && window.__jumpcut?.getState().playerReady,
+    undefined,
+    { timeout: 30_000 },
+  );
+  await page.waitForFunction(() => !document.querySelector('#tl-wave')?.hidden, undefined, {
+    timeout: 30_000,
+  });
+  await page.evaluate(() => {
+    const video = document.querySelector('video');
+    video?.pause();
+    if (video) video.currentTime = 7.2;
+  });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(shots, 'audio.png') });
 
   console.log('Docs screenshots written to', shots);
 } finally {

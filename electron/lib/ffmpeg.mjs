@@ -216,27 +216,29 @@ export async function probe(filePath) {
   }
 
   const streams = Array.isArray(data.streams) ? data.streams : [];
-  const video = streams.find(
-    (s) => s.codec_type === 'video' && !s.disposition?.attached_pic,
-  );
-  if (!video) throw new CommandError('This file has no video track');
+  const video =
+    streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic) ?? null;
+  const audio = streams.find((s) => s.codec_type === 'audio') ?? null;
+  if (!video && !audio) throw new CommandError('This file has no audio or video track');
 
-  const audio = streams.find((s) => s.codec_type === 'audio');
   const audioStreams = summarizeAudioStreams(streams);
   const subtitleStreams = summarizeSubtitleStreams(streams);
   const format = data.format ?? {};
-  const duration = Number(format.duration) || Number(video.duration) || 0;
+  const duration = Number(format.duration) || Number(video?.duration) || Number(audio?.duration) || 0;
   if (!Number.isFinite(duration) || duration <= 0) {
-    throw new CommandError('Could not determine the video duration');
+    throw new CommandError('Could not determine the media duration');
   }
 
-  const rotation = Math.abs(
-    Number(
-      video.tags?.rotate ??
-        video.side_data_list?.find((entry) => entry.rotation !== undefined)?.rotation ??
-        0,
-    ) || 0,
-  );
+  const rotation = video
+    ? Math.abs(
+        Number(
+          video.tags?.rotate ??
+            video.side_data_list?.find((entry) => entry.rotation !== undefined)?.rotation ??
+            0,
+        ) || 0,
+      )
+    : 0;
+  const tags = { ...(format.tags ?? {}), ...(audio?.tags ?? {}) };
 
   return {
     path: filePath,
@@ -247,15 +249,21 @@ export async function probe(filePath) {
     size: stat.size,
     mtimeMs: Math.round(stat.mtimeMs),
     duration,
-    width: Number(video.width) || 0,
-    height: Number(video.height) || 0,
+    kind: video ? 'video' : 'audio',
+    hasVideo: Boolean(video),
+    width: video ? Number(video.width) || 0 : 0,
+    height: video ? Number(video.height) || 0 : 0,
     rotation,
-    fps: parseRate(video.avg_frame_rate, parseRate(video.r_frame_rate, 30)),
-    videoCodec: String(video.codec_name ?? 'unknown'),
-    videoProfile: String(video.profile ?? ''),
-    pixFmt: String(video.pix_fmt ?? ''),
-    colorTransfer: String(video.color_transfer ?? ''),
-    bitrate: Number(format.bit_rate) || Number(video.bit_rate) || 0,
+    fps: video ? parseRate(video.avg_frame_rate, parseRate(video.r_frame_rate, 30)) : 0,
+    videoCodec: video ? String(video.codec_name ?? 'unknown') : '',
+    videoProfile: video ? String(video.profile ?? '') : '',
+    pixFmt: video ? String(video.pix_fmt ?? '') : '',
+    colorTransfer: video ? String(video.color_transfer ?? '') : '',
+    bitrate:
+      Number(format.bit_rate) || Number(video?.bit_rate) || Number(audio?.bit_rate) || 0,
+    title: String(tags.title ?? ''),
+    artist: String(tags.artist ?? tags.album_artist ?? ''),
+    album: String(tags.album ?? ''),
     hasAudio: Boolean(audio),
     audioCodec: audio ? String(audio.codec_name ?? 'unknown') : null,
     audioStreams,

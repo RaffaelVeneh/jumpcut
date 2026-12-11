@@ -7,6 +7,17 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.4.3',
+    date: '2026-12-11',
+    title: 'Audio playback',
+    items: [
+      'Audio files now open in Jumpcut with a dedicated stage, waveform, and metadata.',
+      'MP3, M4A/AAC, FLAC, WAV, OGG and Opus play directly; other formats make a cached AAC/M4A copy.',
+      'Audio joins folder queues, previous/next, resume, auto-play, speed, volume, and recents.',
+      'The Editor is hidden for audio. Audio trimming/export is a separate future step.',
+    ],
+  },
+  {
     version: '0.4.2',
     date: '2026-12-11',
     title: 'Subtitle size, background, and delay',

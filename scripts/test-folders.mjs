@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { folderQueue, listFolderVideos, naturalCompare } from '../electron/lib/folders.mjs';
+import { folderQueue, listFolderMedia, naturalCompare } from '../electron/lib/folders.mjs';
 import { RecentStore } from '../electron/lib/recents.mjs';
 
 test('natural ordering keeps episode numbers in series order', () => {
@@ -16,14 +16,14 @@ test('natural ordering keeps episode numbers in series order', () => {
 test('folder list filters non-video files and builds a queue', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-folders-'));
   try {
-    for (const name of ['episode 10.mp4', 'episode 2.mkv', 'notes.txt', 'subtitle.srt']) {
+    for (const name of ['episode 10.mp4', 'episode 2.mkv', 'bonus.mp3', 'notes.txt', 'subtitle.srt']) {
       fs.writeFileSync(path.join(dir, name), '');
     }
     fs.mkdirSync(path.join(dir, 'nested'));
-    const files = listFolderVideos(dir);
-    assert.deepEqual(files.map((file) => file.name), ['episode 2.mkv', 'episode 10.mp4']);
+    const files = listFolderMedia(dir);
+    assert.deepEqual(files.map((file) => file.name), ['bonus.mp3', 'episode 2.mkv', 'episode 10.mp4']);
     const queue = folderQueue(files[1].path);
-    assert.equal(queue.files.length, 2);
+    assert.equal(queue.files.length, 3);
     assert.equal(queue.index, 1);
     assert.equal(queue.dir, dir);
   } finally {
@@ -94,11 +94,11 @@ test('file history and folder history add independently', () => {
     const store = new RecentStore(storeFile);
     store.add(
       { path: path.join(one, 'episode 2.mp4'), name: 'episode 2.mp4', id: 'e2', duration: 10, width: 640, height: 360, size: 2 },
-      { dir: one, files: listFolderVideos(one), index: 1 },
+      { dir: one, files: listFolderMedia(one), index: 1 },
     );
     store.add(
       { path: path.join(two, 'movie.mp4'), name: 'movie.mp4', id: 'm', duration: 20, width: 640, height: 360, size: 3 },
-      { dir: two, files: listFolderVideos(two), index: 0 },
+      { dir: two, files: listFolderMedia(two), index: 0 },
     );
     const current = store.list();
     assert.equal(current.files.length, 2);

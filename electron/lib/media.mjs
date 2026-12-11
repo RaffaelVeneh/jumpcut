@@ -27,6 +27,11 @@ function mediaView(entry) {
   const plan = entry.playbackPlan ?? entry.plan;
   return {
     id: entry.id,
+    kind: info.kind ?? 'video',
+    hasVideo: info.hasVideo !== false,
+    title: info.title ?? '',
+    artist: info.artist ?? '',
+    album: info.album ?? '',
     path: info.path,
     name: info.name,
     dir: info.dir,
@@ -44,6 +49,7 @@ function mediaView(entry) {
     isHdr: ['smpte2084', 'arib-std-b67'].includes(info.colorTransfer),
     audioCodec: info.audioCodec,
     audioChannels: info.audioChannels,
+    audioSampleRate: info.audioSampleRate,
     hasAudio: info.hasAudio,
     audioTracks: info.audioStreams ?? [],
     audioOrdinal: entry.audioOrdinal ?? 0,
@@ -133,7 +139,7 @@ export class MediaService {
       return this.openResult(entry);
     }
 
-    if (mode === 'transcode') {
+    if (mode === 'transcode' && playbackPlan.target !== 'm4a') {
       if (!entry.prepare || entry.prepare.status === 'done') {
         entry.prepare = {
           status: 'idle',
@@ -232,7 +238,12 @@ export class MediaService {
   }
 
   markPrepared(entry, filePath, key, target, mode) {
-    const mime = target === 'webm' ? 'video/webm' : 'video/mp4';
+    const mime =
+      target === 'm4a'
+        ? 'audio/mp4'
+        : target === 'webm'
+          ? 'video/webm'
+          : 'video/mp4';
     this.server.registerFile(`p-${key}`, filePath, mime, { immutable: true });
     entry.playback = {
       url: this.server.mediaUrl(`p-${key}`),
@@ -256,6 +267,24 @@ export class MediaService {
   buildPrepareArgs(entry, mode, target, outputPath) {
     const { info } = entry;
     const audioOrdinal = entry.audioOrdinal ?? 0;
+    if (info.kind === 'audio') {
+      return [
+        '-hide_banner',
+        '-nostdin',
+        '-y',
+        '-progress', 'pipe:1',
+        '-nostats',
+        '-i', info.path,
+        '-map', `0:a:${audioOrdinal}?`,
+        '-vn', '-sn',
+        '-map_metadata', '0',
+        '-c:a', 'aac',
+        '-b:a', '192k',
+        '-f', 'ipod',
+        '-movflags', '+faststart',
+        outputPath,
+      ];
+    }
     const args = [
       '-hide_banner',
       '-nostdin',
@@ -463,10 +492,12 @@ export class MediaService {
     const { info } = entry;
     const duration = info.duration;
     const jobs = [];
-    for (let i = 0; i < THUMB_COUNT; i += 1) {
-      const time = Math.max(0, Math.min(duration - 0.05, (duration * (i + 0.5)) / THUMB_COUNT));
-      const out = path.join(dir, `${i}.jpg`);
-      if (!exists(out)) jobs.push({ t: time, out });
+    if (info.kind !== 'audio') {
+      for (let i = 0; i < THUMB_COUNT; i += 1) {
+        const time = Math.max(0, Math.min(duration - 0.05, (duration * (i + 0.5)) / THUMB_COUNT));
+        const out = path.join(dir, `${i}.jpg`);
+        if (!exists(out)) jobs.push({ t: time, out });
+      }
     }
 
     const worker = async (job) => {
@@ -522,7 +553,7 @@ export class MediaService {
               '-hide_banner', '-nostdin', '-y',
               '-i', info.path,
               '-filter_complex',
-              'aformat=channel_layouts=mono,showwavespic=s=1800x180:colors=0xf26b4b',
+              'aformat=channel_layouts=mono,showwavespic=s=1800x180:colors=0xf26b4b:filter=peak',
               '-frames:v', '1',
               '-an',
               temp,
@@ -567,6 +598,10 @@ export class MediaService {
 
   ensureKeyframes(entry) {
     if (entry.keyframes) return entry.keyframes;
+    if (entry.info.kind === 'audio') {
+      entry.keyframes = { status: 'done', times: [] };
+      return entry.keyframes;
+    }
     const state = { status: 'running', times: [] };
     entry.keyframes = state;
 

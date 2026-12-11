@@ -11,6 +11,30 @@ const WEBM_VIDEO_CODECS = new Set(['vp8', 'vp9', 'av1']);
 const MP4_AUDIO_COPY = new Set(['aac', 'mp3']);
 const WEBM_AUDIO_COPY = new Set(['opus', 'vorbis']);
 
+const AUDIO_DIRECT_EXT = new Map([
+  ['mp3', 'audio/mpeg'],
+  ['m4a', 'audio/mp4'],
+  ['m4b', 'audio/mp4'],
+  ['aac', 'audio/aac'],
+  ['flac', 'audio/flac'],
+  ['wav', 'audio/wav'],
+  ['wave', 'audio/wav'],
+  ['ogg', 'audio/ogg'],
+  ['oga', 'audio/ogg'],
+  ['opus', 'audio/ogg'],
+]);
+const AUDIO_DIRECT_CODECS = new Set([
+  'mp3',
+  'aac',
+  'flac',
+  'vorbis',
+  'opus',
+  'pcm_s16le',
+  'pcm_s24le',
+  'pcm_f32le',
+  'pcm_u8',
+]);
+
 // Video codecs that can be stream-copied into an export. Audio is handled
 // separately; a file must not need a full video re-encode just because its
 // audio codec is incompatible with the export container.
@@ -83,7 +107,35 @@ export function mediaId(info) {
  *  - remux-audio: copy video, re-encode only the audio
  *  - transcode: decode and re-encode video (slow, last resort)
  */
+function planAudioPlayback(info, audioOrdinal) {
+  const ext = String(info.ext ?? '').toLowerCase();
+  const selected = Array.isArray(info.audioStreams) ? info.audioStreams[audioOrdinal] : null;
+  const codec = selected?.codec ?? info.audioCodec ?? '';
+  const mime = AUDIO_DIRECT_EXT.get(ext);
+  if (audioOrdinal === 0 && mime && AUDIO_DIRECT_CODECS.has(codec)) {
+    return {
+      mode: 'direct',
+      target: ext,
+      targetMime: mime,
+      needsConsent: false,
+      copyable: false,
+      copyExt: 'm4a',
+      copyAudio: 'none',
+    };
+  }
+  return {
+    mode: 'transcode',
+    target: 'm4a',
+    targetMime: 'audio/mp4',
+    needsConsent: false,
+    copyable: false,
+    copyExt: 'm4a',
+    copyAudio: 'none',
+  };
+}
+
 export function planPlayback(info, audioOrdinal = 0) {
+  if (info.kind === 'audio') return planAudioPlayback(info, audioOrdinal);
   const ext = info.ext;
   const video = info.videoCodec;
   const selected = Array.isArray(info.audioStreams) ? info.audioStreams[audioOrdinal] : null;

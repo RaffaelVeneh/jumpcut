@@ -157,6 +157,36 @@ test('summarizeAudioStreams keeps file order, channels, language and title', () 
   ]);
 });
 
+test('browser-supported audio-only files play directly', () => {
+  const info = {
+    kind: 'audio',
+    ext: 'mp3',
+    container: 'mp3',
+    videoCodec: '',
+    audioCodec: 'mp3',
+    audioStreams: [{ ordinal: 0, index: 0, codec: 'mp3', channels: 2 }],
+  };
+  const plan = planPlayback(info);
+  assert.equal(plan.mode, 'direct');
+  assert.equal(plan.targetMime, 'audio/mpeg');
+});
+
+test('unsupported audio-only files convert to AAC in M4A', () => {
+  const info = {
+    kind: 'audio',
+    ext: 'wma',
+    container: 'asf',
+    videoCodec: '',
+    audioCodec: 'wmav2',
+    audioStreams: [{ ordinal: 0, index: 0, codec: 'wmav2', channels: 2 }],
+  };
+  const plan = planPlayback(info);
+  assert.equal(plan.mode, 'transcode');
+  assert.equal(plan.target, 'm4a');
+  assert.equal(plan.targetMime, 'audio/mp4');
+  assert.equal(plan.needsConsent, false);
+});
+
 test('a non-first audio track is remuxed instead of played directly', () => {
   const info = infoOf({ ext: 'mp4', container: 'mov', videoCodec: 'h264', audio: ['aac', 'aac'] });
   const first = planPlayback(info, 0);

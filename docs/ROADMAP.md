@@ -42,6 +42,15 @@ Shipped:
 - Subtitle size, background, and ±0.5s delay controls in Tracks.
 - Saved style settings; local cue-timing shift without re-encoding.
 
+## 0.4.3 — Audio playback
+
+Shipped:
+
+- Audio-only files open with a dedicated stage, metadata, and waveform.
+- Direct audio playback plus cached AAC/M4A conversion for unsupported codecs.
+- Audio joins queues, recents, resume, auto-play, and the same transport.
+- Editor hidden for audio; no audio trim/export yet.
+
 ## 0.3.1 — Series polish
 
 Shipped:

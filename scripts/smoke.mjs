@@ -19,6 +19,8 @@ const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-smoke-'));
 const tracksDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-tracks-'));
 const multiAudio = path.join(tracksDir, 'two-audio.mp4');
 const multiSubtitle = path.join(tracksDir, 'two-audio.en.srt');
+const audioFile = path.join(tracksDir, 'tone.mp3');
+const wmaFile = path.join(tracksDir, 'tone.wma');
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });
 fs.mkdirSync(shots, { recursive: true });
@@ -50,6 +52,35 @@ const generated = spawnSync(
 );
 if (generated.status !== 0) {
   console.error('Could not generate the multi-track smoke fixture.');
+  process.exit(1);
+}
+const generatedAudio = spawnSync(
+  ffmpeg,
+  [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=6',
+    '-c:a', 'libmp3lame', '-b:a', '192k',
+    '-metadata', 'title=Smoke Tone', '-metadata', 'artist=Jumpcut',
+    audioFile,
+  ],
+  { stdio: 'ignore' },
+);
+if (generatedAudio.status !== 0) {
+  console.error('Could not generate the audio smoke fixture.');
+  process.exit(1);
+}
+const generatedWma = spawnSync(
+  ffmpeg,
+  [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=44100:duration=6',
+    '-c:a', 'wmav2', '-b:a', '128k',
+    wmaFile,
+  ],
+  { stdio: 'ignore' },
+);
+if (generatedWma.status !== 0) {
+  console.error('Could not generate the WMA smoke fixture.');
   process.exit(1);
 }
 
@@ -330,8 +361,8 @@ try {
   await page.click('#tab-folders');
   assert((await page.locator('#recents-list .recent-folder').count()) > 0, 'folder history is listed');
   assert(
-    (await page.locator('#recents-list .recent-meta').first().textContent())?.includes('videos'),
-    'folder cards show a video count',
+    (await page.locator('#recents-list .recent-meta').first().textContent())?.includes('files'),
+    'folder cards show a file count',
   );
   await page.screenshot({ path: path.join(shots, '06-home-folders.png') });
   await page.click('#tab-files');
@@ -339,7 +370,7 @@ try {
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.4.2', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.4.3', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });
@@ -612,6 +643,44 @@ try {
     (await page.evaluate(() => document.querySelector('video')?.textTracks.length)) === 0,
     'subtitles can be turned off',
   );
+
+  // Audio-only playback.
+  await page.evaluate((file) => window.__jumpcut.openPath(file), audioFile);
+  await waitForState(
+    page,
+    () => window.__jumpcut?.getState().media?.kind === 'audio' && window.__jumpcut?.getState().playerReady,
+    30_000,
+  );
+  assert(await page.locator('#btn-edit').isHidden(), 'Editor is hidden for audio');
+  assert(await page.locator('#audio-stage').isVisible(), 'audio stage is visible');
+  assert(
+    (await page.locator('#audio-title').textContent()) === 'Smoke Tone',
+    'audio metadata is shown',
+  );
+  await page.waitForFunction(
+    () => !document.querySelector('#tl-wave')?.hidden,
+    undefined,
+    { timeout: 30_000 },
+  );
+  await page.click('#btn-play');
+  await page.waitForTimeout(700);
+  assert(
+    ((await page.evaluate(() => window.__jumpcut.getState().currentTime)) ?? 0) > 0.2,
+    'audio playback advances',
+  );
+
+  await page.evaluate((file) => window.__jumpcut.openPath(file), wmaFile);
+  await waitForState(
+    page,
+    () => window.__jumpcut?.getState().media?.kind === 'audio' && window.__jumpcut?.getState().playerReady,
+    30_000,
+  );
+  state = await page.evaluate(() => window.__jumpcut.getState());
+  assert(
+    state.media?.plan?.mode === 'transcode' && state.media?.plan?.target === 'm4a',
+    'unsupported audio converts to a cached M4A',
+  );
+  assert(await page.locator('#audio-stage').isVisible(), 'converted audio still uses the audio stage');
 
   if (pageErrors.length) {
     console.log('Page errors:', pageErrors);

@@ -10,9 +10,9 @@ import { UpdateService } from './lib/updates.mjs';
 import { listSubtitles, loadSubtitle } from './lib/subtitles.mjs';
 import { logError } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
-import { isVideoExtension, safeFileName, uniquePath } from './lib/util.mjs';
+import { isMediaExtension, safeFileName, uniquePath } from './lib/util.mjs';
 
-const VERSION = '0.4.2';
+const VERSION = '0.4.3';
 
 // Isolated profiles (tests, portable builds) must be applied before the
 // single-instance lock, otherwise they would collide with an installed copy.
@@ -41,7 +41,7 @@ function run() {
   let trim = null;
   let recents = null;
   let updates = null;
-  let pendingPath = findVideoArg(process.argv);
+  let pendingPath = findMediaArg(process.argv);
   let rendererReady = false;
   let quitting = false;
 
@@ -49,7 +49,7 @@ function run() {
   process.on('unhandledRejection', (error) => logError('unhandledRejection', error));
 
   app.on('second-instance', (_event, argv) => {
-    const filePath = findVideoArg(argv);
+    const filePath = findMediaArg(argv);
     focusWindow();
     if (filePath) queueOpen(filePath);
   });
@@ -193,11 +193,11 @@ function run() {
     if (/file not found|enoent|no such file/i.test(message)) {
       return 'That file could not be found. It may have been moved or renamed.';
     }
-    if (/no video track/i.test(message)) {
-      return 'This file does not contain a video track.';
+    if (/no video track|no audio or video track/i.test(message)) {
+      return 'This file does not contain a playable audio or video track.';
     }
     if (/duration/i.test(message)) {
-      return 'Jumpcut could not determine the duration of this video.';
+      return 'Jumpcut could not determine the duration of this media.';
     }
     if (/not a file/i.test(message)) {
       return 'That path is not a file.';
@@ -239,14 +239,16 @@ function run() {
     handle('file:open-dialog', async () => {
       if (!win) return { ok: true, path: null };
       const result = await dialog.showOpenDialog(win, {
-        title: 'Open video',
+        title: 'Open media',
         properties: ['openFile'],
         filters: [
           {
-            name: 'Video',
+            name: 'Media',
             extensions: [
               'mp4', 'm4v', 'mkv', 'mov', 'webm', 'avi', 'wmv', 'flv',
               'mpg', 'mpeg', 'ts', 'm2ts', 'mts', '3gp', 'ogv',
+              'mp3', 'm4a', 'm4b', 'aac', 'flac', 'wav', 'wave', 'ogg', 'oga', 'opus', 'wma',
+              'aiff', 'aif', 'ape', 'mka', 'caf', 'alac',
             ],
           },
           { name: 'All files', extensions: ['*'] },
@@ -493,14 +495,14 @@ function run() {
   });
 }
 
-function findVideoArg(argv) {
+function findMediaArg(argv) {
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i];
     if (!arg || arg.startsWith('-') || arg === '.' || arg === '--') continue;
     try {
       const resolved = path.resolve(arg);
       const stat = fs.statSync(resolved);
-      if (stat.isFile() && (isVideoExtension(resolved) || /\.(mp4|mkv|mov|webm)$/i.test(arg))) {
+      if (stat.isFile() && isMediaExtension(resolved)) {
         return resolved;
       }
     } catch {

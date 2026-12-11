@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { listFolderVideos, naturalCompare } from './folders.mjs';
+import { listFolderMedia, naturalCompare } from './folders.mjs';
 import { readJson, writeJsonAtomic } from './util.mjs';
 
 const MAX_FILES = 48;
@@ -51,7 +51,7 @@ function dedupeBy(items, key) {
 }
 
 function makeFolderItem(seed, dir) {
-  const files = listFolderVideos(dir);
+  const files = listFolderMedia(dir);
   if (files.length === 0) return null;
   const last =
     files.find((file) => file.path.toLowerCase() === String(seed.path ?? '').toLowerCase()) ??
@@ -164,7 +164,7 @@ export class RecentStore {
 
   add(media, queue) {
     const dir = path.resolve(queue?.dir ?? path.dirname(media.path));
-    const files = queue?.files ?? listFolderVideos(dir);
+    const files = queue?.files ?? listFolderMedia(dir);
     const now = Date.now();
     const file = fileItem({ ...media, lastOpened: now }, dir);
     this.files = [file, ...this.files.filter((item) => item.path.toLowerCase() !== file.path.toLowerCase())]
