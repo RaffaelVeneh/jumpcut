@@ -16,6 +16,9 @@ const DEFAULTS: Settings = {
   resumePlayback: true,
   autoPlayNext: true,
   videoFit: 'fit',
+  subtitleSize: 'medium',
+  subtitleBackground: 'dim',
+  subtitleOffset: 0,
   lastExportDir: '',
 };
 
@@ -39,6 +42,11 @@ function normalize(input: Partial<Settings> | null | undefined): Settings {
     resumePlayback: Boolean(input?.resumePlayback ?? DEFAULTS.resumePlayback),
     autoPlayNext: Boolean(input?.autoPlayNext ?? DEFAULTS.autoPlayNext),
     videoFit: input?.videoFit === 'actual' ? 'actual' : 'fit',
+    subtitleSize: ['small', 'medium', 'large'].includes(input?.subtitleSize ?? '')
+      ? (input?.subtitleSize as Settings['subtitleSize'])
+      : DEFAULTS.subtitleSize,
+    subtitleBackground: input?.subtitleBackground === 'none' ? 'none' : 'dim',
+    subtitleOffset: Math.round(normalizeNumber(input?.subtitleOffset, DEFAULTS.subtitleOffset, -10, 10) * 10) / 10,
     lastExportDir: typeof input?.lastExportDir === 'string' ? input.lastExportDir : DEFAULTS.lastExportDir,
   };
 }

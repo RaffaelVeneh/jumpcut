@@ -22,9 +22,8 @@ Shipped:
 - Tracks menu (`T`) with audio and subtitle choices.
 - Subtitle rendering through native WebVTT captions.
 
-Known 0.4.x gaps:
+Known gaps:
 
-- Subtitle size, background, and timing offset controls.
 - Image-based subtitle formats (PGS/VobSub).
 - Subtitle export and burning.
 
@@ -35,6 +34,13 @@ Shipped:
 - Files and Folders tabs in Home recents.
 - Per-file history with resume positions; folder cards remain.
 - Independent removal and clearing per tab.
+
+## 0.4.2 — Subtitle polish
+
+Shipped:
+
+- Subtitle size, background, and ±0.5s delay controls in Tracks.
+- Saved style settings; local cue-timing shift without re-encoding.
 
 ## 0.3.1 — Series polish
 

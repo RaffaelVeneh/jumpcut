@@ -7,6 +7,16 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.4.2',
+    date: '2026-12-11',
+    title: 'Subtitle size, background, and delay',
+    items: [
+      'The Tracks menu now has subtitle style controls: Small/Medium/Large, Dim/None background, and a ±0.5s delay.',
+      'Delay shifts cue timing locally and can be reset to 0.0s; captions stay in sync after seeking and audio switches.',
+      'All three settings are saved and apply automatically to sidecar and embedded subtitles.',
+    ],
+  },
+  {
     version: '0.4.1',
     date: '2026-12-10',
     title: 'File and folder history tabs',

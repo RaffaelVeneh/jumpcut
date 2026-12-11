@@ -1507,6 +1507,112 @@ video::cue {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.86);
 }
 
+.app[data-subtitle-size='small'] video::cue {
+  font-size: 2.1vh;
+}
+
+.app[data-subtitle-size='medium'] video::cue {
+  font-size: 2.6vh;
+}
+
+.app[data-subtitle-size='large'] video::cue {
+  font-size: 3.3vh;
+}
+
+.app[data-subtitle-bg='none'] video::cue {
+  background: transparent;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.98), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+
+.tracks-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 6px;
+}
+
+.tracks-option-row > span {
+  color: var(--muted);
+  font: 500 9px/1 var(--mono);
+  letter-spacing: 0.04em;
+}
+
+.tracks-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+.tracks-seg button {
+  width: 25px;
+  height: 19px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  font: 500 9px/1 var(--mono);
+  cursor: pointer;
+}
+
+.tracks-seg button:hover {
+  color: var(--text);
+}
+
+.tracks-seg button.is-active {
+  background: rgba(255, 107, 61, 0.16);
+  color: var(--accent-bright);
+}
+
+.tracks-toggle {
+  height: 22px;
+  min-width: 46px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  font: 500 9px/1 var(--mono);
+  cursor: pointer;
+}
+
+.tracks-toggle:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.tracks-delay {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tracks-delay button {
+  height: 22px;
+  min-width: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  font: 500 10px/1 var(--mono);
+  cursor: pointer;
+}
+
+.tracks-delay button:hover {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+#subtitle-delay-value {
+  min-width: 45px;
+  color: var(--text);
+  font-size: 9px;
+}
+
 .trim-summary {
   display: flex;
   align-items: center;

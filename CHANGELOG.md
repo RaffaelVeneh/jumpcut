@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2 — 2026-12-11
+
+**Subtitle size, background, and delay**
+
+- **Subtitle style controls** in the Tracks menu: **S / M / L**, **Dim / None** background, and a **±0.5s delay**.
+- **Delay** shifts cue timings locally. Click the value to reset to `0.0s`.
+- **Saved** — size, background, and delay persist and apply to sidecar and embedded subtitles.
+- **No re-encode** — changing delay rebuilds the local WebVTT track and keeps the current playback position.
+
 ## 0.4.1 — 2026-12-10
 
 **File and folder history tabs**

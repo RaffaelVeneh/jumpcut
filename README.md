@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open an MP4 or MKV.
 >
-> [All releases](../../releases) · [What’s new in 0.4.1](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.4.2](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -32,6 +32,7 @@ Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are 
 - **Resume and auto-play.** Jumpcut remembers where you stopped in each file, shows that position on folder cards, and can start the next video automatically when one ends. Both are toggles in Settings.
 - **Recents with Files and Folders tabs.** Files keeps per-file history and resume positions; Folders keeps the folder cards, last-watched file, and queue. Remove or clear either tab independently.
 - **Audio and subtitle tracks.** Press `T` or click **Tracks** to choose an audio track or subtitle. Audio switches keep your position; sidecar subtitles load automatically and embedded text subtitles are listed too.
+- **Subtitle style and delay.** In the Tracks menu, set subtitle size (S/M/L), remove the background, or nudge timing by ±0.5s. Settings persist.
 - **Fast copy or precise cut.** Fast copy keeps the video lossless and near-instant but snaps to keyframes. Precise re-encodes only the selected range and is frame-accurate.
 - **Audio doesn’t force a video re-encode.** Fast copy copies the video, converts only incompatible audio, and keeps every audio track with its language tags.
 - **Quick jump that fits you.** The ← and → keys use separate amounts you choose — 5s back and 15s forward, 3s/10s, whatever. Defaults are **5s / 15s**.
@@ -127,7 +128,7 @@ Automatic checks can be disabled in **Settings → Playback → Check for update
 ## Known limitations
 
 - Windows x64 only for now.
-- Subtitles cover text sidecars and text streams; image subtitles (PGS/VobSub) and subtitle styling/offset controls are not in 0.4.0. Exports keep all audio tracks but do not include subtitles.
+- Subtitles cover text sidecars and text streams; image subtitles (PGS/VobSub) are not supported. Exports keep all audio tracks but do not include subtitles.
 - Fast copy is keyframe-aligned by design; use precise mode when the exact first frame matters.
 - Precise export uses the `libx264` software encoder; hardware encoding is a future optimization.
 - HEVC playback depends on the platform decoder; Jumpcut falls back to conversion when it fails.

@@ -1,5 +1,7 @@
 export type PlanMode = 'direct' | 'remux' | 'remux-audio' | 'transcode';
 export type VideoFit = 'fit' | 'actual';
+export type SubtitleSize = 'small' | 'medium' | 'large';
+export type SubtitleBackground = 'dim' | 'none';
 
 export interface PlanInfo {
   mode: PlanMode;
@@ -256,6 +258,9 @@ export interface Settings {
   resumePlayback: boolean;
   autoPlayNext: boolean;
   videoFit: VideoFit;
+  subtitleSize: SubtitleSize;
+  subtitleBackground: SubtitleBackground;
+  subtitleOffset: number;
   lastExportDir: string;
 }
 

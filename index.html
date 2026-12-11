@@ -215,6 +215,29 @@
                       <p class="tracks-heading">Subtitles</p>
                       <div id="tracks-subtitles" role="group" aria-label="Subtitle track"></div>
                     </div>
+                    <div class="tracks-section subtitle-style" id="tracks-subtitle-style" hidden>
+                      <p class="tracks-heading">Subtitle style</p>
+                      <div class="tracks-option-row">
+                        <span>Size</span>
+                        <div class="tracks-seg" id="subtitle-size-group" role="group" aria-label="Subtitle size">
+                          <button type="button" data-subtitle-size="small" title="Small">S</button>
+                          <button type="button" data-subtitle-size="medium" title="Medium">M</button>
+                          <button type="button" data-subtitle-size="large" title="Large">L</button>
+                        </div>
+                      </div>
+                      <div class="tracks-option-row">
+                        <span>Background</span>
+                        <button type="button" class="tracks-toggle" id="subtitle-background" aria-pressed="true">Dim</button>
+                      </div>
+                      <div class="tracks-option-row">
+                        <span>Delay</span>
+                        <div class="tracks-delay">
+                          <button type="button" id="subtitle-delay-minus" aria-label="Subtitle delay earlier">−</button>
+                          <button type="button" id="subtitle-delay-value" title="Reset subtitle delay">0.0s</button>
+                          <button type="button" id="subtitle-delay-plus" aria-label="Subtitle delay later">+</button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <div class="trim-summary" id="trim-summary">
@@ -636,7 +659,7 @@
             <div class="about-hero">
               <img class="about-logo" src="./icon.png" alt="" />
               <div>
-                <b>Jumpcut <span id="about-version">v0.4.1</span></b>
+                <b>Jumpcut <span id="about-version">v0.4.2</span></b>
                 <p>A local-first video player and trimmer for the five-second edit.</p>
               </div>
             </div>
@@ -647,7 +670,7 @@
 
             <div class="about-block">
               <div class="about-block-head">
-                <h3>What’s new in <span id="about-release-version">0.4.1</span></h3>
+                <h3>What’s new in <span id="about-release-version">0.4.2</span></h3>
                 <button class="text-btn" id="btn-full-changelog">Full changelog ↗</button>
               </div>
               <ul class="release-notes" id="about-release-notes"></ul>
@@ -660,7 +683,7 @@
               </div>
               <div class="about-update-row">
                 <div>
-                  <b id="about-update-version">You’re on v0.4.1</b>
+                  <b id="about-update-version">You’re on v0.4.2</b>
                   <small>Updates download the installer from GitHub Releases.</small>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="btn-check-updates">Check for updates</button>
@@ -708,7 +731,7 @@
             </button>
           </header>
           <div class="modal-body">
-            <p class="update-sub" id="update-sub">You’re on v0.4.1. A newer version is available.</p>
+            <p class="update-sub" id="update-sub">You’re on v0.4.2. A newer version is available.</p>
             <div class="update-notes" id="update-notes"></div>
             <div class="update-progress" id="update-progress-wrap" hidden>
               <div class="progress-track"><div class="progress-fill" id="update-progress"></div></div>

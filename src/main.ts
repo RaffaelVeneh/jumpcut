@@ -14,7 +14,7 @@ import { LATEST_RELEASE } from './changelog';
 import { Player } from './player';
 import { ResumeStore } from './resume';
 import { SettingsStore } from './settings';
-import { toVtt } from './subtitles';
+import { shiftVttTimestamps, toVtt } from './subtitles';
 import { Timeline } from './timeline';
 import { TrimPanel } from './trim';
 import { toast } from './toast';
@@ -116,6 +116,12 @@ const ui = {
   tracksAudio: byId('tracks-audio'),
   tracksSubtitleSection: byId('tracks-subtitle-section'),
   tracksSubtitles: byId('tracks-subtitles'),
+  tracksSubtitleStyle: byId('tracks-subtitle-style'),
+  subtitleSizeGroup: byId('subtitle-size-group'),
+  subtitleBackground: byId<HTMLButtonElement>('subtitle-background'),
+  subtitleDelayMinus: byId<HTMLButtonElement>('subtitle-delay-minus'),
+  subtitleDelayValue: byId<HTMLButtonElement>('subtitle-delay-value'),
+  subtitleDelayPlus: byId<HTMLButtonElement>('subtitle-delay-plus'),
   chipIn: byId('chip-in'),
   chipOut: byId('chip-out'),
   chipLen: byId('chip-len'),
@@ -228,7 +234,9 @@ let recentFolders: RecentFolder[] = [];
 let audioTracks: AudioTrack[] = [];
 let subtitleTracks: SubtitleTrack[] = [];
 let activeSubtitleId: string | null = null;
+let activeSubtitleVtt: string | null = null;
 let subtitleObjectUrl: string | null = null;
+let appliedSubtitleOffset = 0;
 let tracksMenuOpen = false;
 let audioSwitching = false;
 let audioSwitchSeq = 0;
@@ -255,7 +263,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.4.1';
+let appVersion = '0.4.2';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -883,6 +891,57 @@ function clearSubtitle(): void {
     subtitleObjectUrl = null;
   }
   activeSubtitleId = null;
+  activeSubtitleVtt = null;
+}
+
+function applySubtitleStyle(): void {
+  const current = settings.get();
+  ui.app.dataset.subtitleSize = current.subtitleSize;
+  ui.app.dataset.subtitleBg = current.subtitleBackground;
+}
+
+function renderSubtitleTrack(): void {
+  document.getElementById('subtitle-track')?.remove();
+  if (subtitleObjectUrl) {
+    URL.revokeObjectURL(subtitleObjectUrl);
+    subtitleObjectUrl = null;
+  }
+  if (!activeSubtitleVtt) return;
+  const shifted = shiftVttTimestamps(activeSubtitleVtt, settings.get().subtitleOffset);
+  const blob = new Blob([shifted], { type: 'text/vtt' });
+  subtitleObjectUrl = URL.createObjectURL(blob);
+  const track = document.createElement('track');
+  track.id = 'subtitle-track';
+  track.kind = 'subtitles';
+  track.default = true;
+  track.src = subtitleObjectUrl;
+  ui.video.append(track);
+  track.track.mode = 'showing';
+}
+
+function updateSubtitleStyleControls(): void {
+  const current = settings.get();
+  for (const button of ui.subtitleSizeGroup.querySelectorAll<HTMLButtonElement>('button[data-subtitle-size]')) {
+    const active = button.dataset.subtitleSize === current.subtitleSize;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
+  const dim = current.subtitleBackground !== 'none';
+  ui.subtitleBackground.textContent = dim ? 'Dim' : 'None';
+  ui.subtitleBackground.setAttribute('aria-pressed', String(dim));
+  const offset = current.subtitleOffset;
+  ui.subtitleDelayValue.textContent = offset === 0
+    ? '0.0s'
+    : `${offset > 0 ? '+' : ''}${offset.toFixed(1)}s`;
+}
+
+function adjustSubtitleOffset(delta: number): void {
+  const next = Math.round(clamp(settings.get().subtitleOffset + delta, -10, 10) * 10) / 10;
+  settings.update({ subtitleOffset: next });
+  updateSubtitleStyleControls();
+  showStagePill(
+    `Subtitle delay ${next === 0 ? '0.0s' : `${next > 0 ? '+' : ''}${next.toFixed(1)}s`}`,
+  );
 }
 
 function renderTracksMenu(): void {
@@ -890,8 +949,10 @@ function renderTracksMenu(): void {
   const hasSubtitles = subtitleTracks.length > 0;
   ui.tracksAudioSection.hidden = !hasAudio;
   ui.tracksSubtitleSection.hidden = !hasSubtitles;
+  ui.tracksSubtitleStyle.hidden = !hasSubtitles;
   ui.tracksEmpty.hidden = hasAudio || hasSubtitles;
   ui.btnTracks.hidden = !(hasAudio || hasSubtitles);
+  updateSubtitleStyleControls();
 
   ui.tracksAudio.replaceChildren();
   for (const track of audioTracks) {
@@ -1002,19 +1063,9 @@ async function selectSubtitle(trackId: string | null, options: { auto?: boolean 
     toast(result.error, 'error', 4200);
     return;
   }
-  const vtt = toVtt(result.text, result.format === 'vtt' ? 'vtt' : 'srt');
-  document.getElementById('subtitle-track')?.remove();
-  if (subtitleObjectUrl) URL.revokeObjectURL(subtitleObjectUrl);
-  const blob = new Blob([vtt], { type: 'text/vtt' });
-  subtitleObjectUrl = URL.createObjectURL(blob);
-  const track = document.createElement('track');
-  track.id = 'subtitle-track';
-  track.kind = 'subtitles';
-  track.default = true;
-  track.src = subtitleObjectUrl;
-  ui.video.append(track);
-  track.track.mode = 'showing';
+  activeSubtitleVtt = toVtt(result.text, result.format === 'vtt' ? 'vtt' : 'srt');
   activeSubtitleId = trackId;
+  renderSubtitleTrack();
   renderTracksMenu();
   if (!options.auto) showStagePill(`Subtitles: ${result.label}`);
 }
@@ -1497,6 +1548,12 @@ async function toggleFullscreen(): Promise<void> {
 
 function applySettingsToUi(next: Settings): void {
   ui.workspace.dataset.videoFit = next.videoFit;
+  applySubtitleStyle();
+  if (next.subtitleOffset !== appliedSubtitleOffset) {
+    appliedSubtitleOffset = next.subtitleOffset;
+    if (activeSubtitleVtt) renderSubtitleTrack();
+  }
+  if (tracksMenuOpen) updateSubtitleStyleControls();
   ui.homeSkipBack.textContent = skipLabel(next.skipBack);
   ui.homeSkipForward.textContent = skipLabel(next.skipForward);
   ui.skipBackLabel.textContent = skipLabel(next.skipBack);
@@ -2623,6 +2680,25 @@ function bindUi(): void {
     if (event.target === ui.updateScrim) closeUpdatePrompt();
   });
   ui.btnTracks.addEventListener('click', toggleTracksMenu);
+  ui.subtitleSizeGroup.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('button[data-subtitle-size]');
+    if (!button?.dataset.subtitleSize) return;
+    settings.update({ subtitleSize: button.dataset.subtitleSize as Settings['subtitleSize'] });
+    updateSubtitleStyleControls();
+  });
+  ui.subtitleBackground.addEventListener('click', () => {
+    settings.update({
+      subtitleBackground: settings.get().subtitleBackground === 'none' ? 'dim' : 'none',
+    });
+    updateSubtitleStyleControls();
+  });
+  ui.subtitleDelayMinus.addEventListener('click', () => adjustSubtitleOffset(-0.5));
+  ui.subtitleDelayPlus.addEventListener('click', () => adjustSubtitleOffset(0.5));
+  ui.subtitleDelayValue.addEventListener('click', () => {
+    settings.update({ subtitleOffset: 0 });
+    updateSubtitleStyleControls();
+    showStagePill('Subtitle delay 0.0s');
+  });
   window.addEventListener('resize', closeTracksMenu);
   document.addEventListener('pointerdown', (event) => {
     if (!tracksMenuOpen) return;

@@ -339,7 +339,7 @@ try {
 
   await page.click('#btn-about-home');
   await page.waitForSelector('#about-scrim:not([hidden])');
-  assert((await page.locator('#about-version').textContent()) === 'v0.4.1', 'About shows the app version');
+  assert((await page.locator('#about-version').textContent()) === 'v0.4.2', 'About shows the app version');
   assert((await page.locator('#about-release-notes li').count()) > 0, 'About includes release notes');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(shots, '13-about.png') });
@@ -551,6 +551,34 @@ try {
   await page.click('#btn-tracks');
   await page.waitForSelector('#tracks-menu:not([hidden])');
   assert((await page.locator('#tracks-audio .tracks-item').count()) === 2, 'the audio menu lists both tracks');
+  assert(await page.locator('#tracks-subtitle-style').isVisible(), 'subtitle style controls are available');
+  await page.locator('button[data-subtitle-size="large"]').click();
+  assert(
+    (await page.evaluate(() => document.querySelector('#app')?.dataset.subtitleSize)) === 'large',
+    'subtitle size can be changed',
+  );
+  await page.click('#subtitle-background');
+  assert(
+    (await page.evaluate(() => document.querySelector('#app')?.dataset.subtitleBg)) === 'none',
+    'subtitle background can be removed',
+  );
+  await page.click('#subtitle-delay-plus');
+  await page.waitForFunction(
+    () => Number(document.querySelector('video')?.textTracks[0]?.cues?.[0]?.startTime ?? 0) > 0.9,
+    undefined,
+    { timeout: 5_000 },
+  );
+  assert(
+    (await page.locator('#subtitle-delay-value').textContent()) === '+0.5s',
+    'subtitle delay shifts cue timing',
+  );
+  await page.click('#subtitle-delay-value');
+  await page.waitForFunction(
+    () => Math.abs(Number(document.querySelector('video')?.textTracks[0]?.cues?.[0]?.startTime ?? 0) - 0.5) < 0.05,
+    undefined,
+    { timeout: 5_000 },
+  );
+  assert(true, 'subtitle delay can be reset');
   await page.locator('#tracks-audio .tracks-item').nth(1).click();
   await waitForState(
     page,
