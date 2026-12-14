@@ -31,7 +31,7 @@ test('folder list filters non-video files and builds a queue', () => {
   }
 });
 
-test('recents migrate old file entries into file history and one folder card', () => {
+test('recents migrate old file entries and refresh folder details asynchronously', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jumpcut-recents-'));
   const file = path.join(dir, 'recent.json');
   try {
@@ -65,9 +65,15 @@ test('recents migrate old file entries into file history and one folder card', (
     assert.equal(first.files.length, 2);
     assert.equal(first.folders.length, 1);
     assert.equal(first.folders[0].folderName, path.basename(dir));
-    assert.equal(first.folders[0].count, 2);
     assert.equal(first.folders[0].name, 'episode 2.mp4');
     assert.equal(first.folders[0].id, 'second');
+    // Startup must not scan the folder; the cached card is available immediately.
+    assert.equal(first.folders[0].count, 0);
+    await store.refresh();
+    const refreshed = store.list();
+    assert.equal(refreshed.folders[0].count, 2);
+    assert.equal(refreshed.folders[0].name, 'episode 2.mp4');
+    assert.equal(refreshed.folders[0].id, 'second');
 
     store.removeFolder(first.folders[0].dir);
     const afterFolderRemove = store.list();

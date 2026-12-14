@@ -26,3 +26,14 @@ export function logError(label, error) {
     /* logging must never break playback */
   }
 }
+
+export function logInfo(label, message = '') {
+  const line = `[${new Date().toISOString()}] ${label}${message ? `: ${message}` : ''}\n`;
+  try {
+    const filePath = logFilePath();
+    rotateIfNeeded(filePath);
+    fs.appendFileSync(filePath, line, 'utf8');
+  } catch {
+    /* logging must never break playback */
+  }
+}

@@ -7,6 +7,17 @@ export interface ReleaseEntry {
 
 export const RELEASES: ReleaseEntry[] = [
   {
+    version: '0.5.3',
+    date: '2026-12-14',
+    title: 'Faster cold start',
+    items: [
+      'Recent folders are no longer scanned before the window opens. Cached cards render immediately and are checked asynchronously in the background.',
+      'Opening a video now scans its folder in parallel with probing the file instead of blocking first.',
+      'The installer ships only the en-US Chromium locale, cutting about 47 MB from the installed app.',
+      'Startup timing marks are written to jumpcut.log so cold-start delays can be diagnosed.',
+    ],
+  },
+  {
     version: '0.5.2',
     date: '2026-12-11',
     title: 'Fix the Editor export memory spike',

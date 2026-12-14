@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.3 — 2026-12-14
+
+**Faster cold start**
+
+- **No recent-folder scan before the window.** Jumpcut used to read every recent folder from disk synchronously during startup. Folders on a spun-down HDD could hold the window for 10+ seconds. Cached records now render immediately; a background async refresh updates counts after the UI is open.
+- **File open runs in parallel.** The current folder scan and FFprobe now start together.
+- **Smaller install.** Only the en-US Chromium locale is shipped (about 47 MB less installed).
+- **Startup diagnostics.** `jumpcut.log` now records when the process is ready, the server starts, the window is created/shown, and the renderer reaches home/video-ready.
+
 ## 0.5.2 — 2026-12-11
 
 **Fix the Editor export memory spike**

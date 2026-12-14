@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('jumpcut', {
   platform: process.platform,
+  startupMark: (label) => ipcRenderer.send('app:startup-mark', String(label)),
   ready: () => ipcRenderer.invoke('app:ready'),
   openDialog: () => ipcRenderer.invoke('file:open-dialog'),
   saveDialog: (defaultPath, ext) => ipcRenderer.invoke('file:save-dialog', defaultPath, ext),
@@ -38,6 +39,11 @@ contextBridge.exposeInMainWorld('jumpcut', {
   removeRecentFile: (filePath) => ipcRenderer.invoke('recents:remove-file', filePath),
   removeRecentFolder: (dir) => ipcRenderer.invoke('recents:remove-folder', dir),
   clearRecents: (kind) => ipcRenderer.invoke('recents:clear', kind),
+  onRecentsChanged: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on('recents:changed', listener);
+    return () => ipcRenderer.removeListener('recents:changed', listener);
+  },
   suggestOutput: (request) => ipcRenderer.invoke('trim:suggest-output', request),
   startTrim: (request) => ipcRenderer.invoke('trim:start', request),
   trimStatus: (jobId) => ipcRenderer.invoke('trim:status', jobId),

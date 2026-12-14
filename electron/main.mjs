@@ -6,16 +6,16 @@ import { startMediaServer } from './lib/server.mjs';
 import { MediaService, pruneMediaCache, pruneVisualsCache } from './lib/media.mjs';
 import { TrimService } from './lib/trim.mjs';
 import { RecentStore } from './lib/recents.mjs';
-import { folderQueue } from './lib/folders.mjs';
+import { folderQueueAsync } from './lib/folders.mjs';
 import { UpdateService } from './lib/updates.mjs';
 import { listSubtitles, loadSubtitle } from './lib/subtitles.mjs';
 import { EditorStore } from './lib/editor-state.mjs';
 import { EditorExportService } from './lib/editor-export.mjs';
-import { logError } from './lib/log.mjs';
+import { logError, logInfo } from './lib/log.mjs';
 import { appRoot, recentFilePath, visualsCacheDir } from './lib/paths.mjs';
 import { isMediaExtension, safeFileName, uniquePath } from './lib/util.mjs';
 
-const VERSION = '0.5.2';
+const VERSION = '0.5.3';
 
 // Isolated profiles (tests, portable builds) must be applied before the
 // single-instance lock, otherwise they would collide with an installed copy.
@@ -52,8 +52,11 @@ function run() {
   let editorExports = null;
   let editorPayload = null;
   let editorReady = false;
+  let recentsRefreshTimer = null;
   let pendingPath = findMediaArg(process.argv);
   const launchEditor = process.argv.includes('--editor');
+  const processStartedAt = Date.now() - Math.round(process.uptime() * 1000);
+  const startupElapsed = () => `${Date.now() - processStartedAt}ms`;
   let rendererReady = false;
   let quitting = false;
 
@@ -82,9 +85,11 @@ function run() {
   });
 
   async function bootstrap() {
+    logInfo('startup', `whenReady +${startupElapsed()}`);
     Menu.setApplicationMenu(null);
 
     server = await startMediaServer();
+    logInfo('startup', `server-ready +${startupElapsed()}`);
     media = new MediaService(server);
     trim = new TrimService(media);
     editorExports = new EditorExportService(media);
@@ -156,6 +161,7 @@ function run() {
         backgroundThrottling: false,
       },
     });
+    logInfo('startup', `window-created +${startupElapsed()}`);
 
     const devUrl = process.env.JUMPCUT_DEV_URL;
     if (devUrl) {
@@ -165,6 +171,7 @@ function run() {
     }
 
     win.once('ready-to-show', () => {
+      logInfo('startup', `window-shown +${startupElapsed()}`);
       win?.show();
     });
 
@@ -371,6 +378,21 @@ function run() {
     }
   }
 
+  function scheduleRecentsRefresh() {
+    if (launchEditor) return;
+    clearTimeout(recentsRefreshTimer);
+    recentsRefreshTimer = setTimeout(() => {
+      recents?.refresh()
+        .then((changed) => {
+          if (changed && win && !win.isDestroyed() && rendererReady) {
+            win.webContents.send('recents:changed');
+          }
+        })
+        .catch((error) => logError('recents-refresh', error));
+    }, 1200);
+    recentsRefreshTimer?.unref?.();
+  }
+
   function friendlyError(error) {
     const message = String(error?.message ?? error ?? '');
     if (/file not found|enoent|no such file/i.test(message)) {
@@ -407,8 +429,16 @@ function run() {
   };
 
   function registerIpc() {
+    ipcMain.on('app:startup-mark', (_event, label) => {
+      if (typeof label !== 'string' || !/^[a-z0-9-]{1,32}$/.test(label)) return;
+      if (Date.now() - processStartedAt > 60_000) return;
+      logInfo('startup', `${label} +${startupElapsed()}`);
+    });
+
     handle('app:ready', () => {
+      logInfo('startup', `renderer-ready +${startupElapsed()}`);
       rendererReady = true;
+      scheduleRecentsRefresh();
       const filePath = pendingPath;
       pendingPath = null;
       return {
@@ -474,8 +504,10 @@ function run() {
       if (!stat.isFile()) throw new Error('Not a file');
 
       if (!media || !recents) throw new Error('Jumpcut is still starting');
-      const queue = folderQueue(resolved);
-      const result = await media.openAndWarm(resolved);
+      const [queue, result] = await Promise.all([
+        folderQueueAsync(resolved),
+        media.openAndWarm(resolved),
+      ]);
       recents.add(result.media, queue);
       win?.setTitle(`${result.media.name} — Jumpcut`);
       return { ok: true, queue, ...result };

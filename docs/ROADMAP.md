@@ -70,6 +70,14 @@ Shipped:
 - Replaced per-section trim + concat with a single streaming select pass.
 - Bounded memory on long multi-section exports (0.52 GB peak on 14-minute 1200p test).
 
+## 0.5.3 — Cold-start polish
+
+Shipped:
+
+- Recent folders render from cache and refresh asynchronously after the window opens.
+- File/folder queue lookup runs in parallel with probing.
+- Only the en-US Chromium locale is bundled.
+
 ## 0.5.1 — Editor export safety
 
 Shipped:

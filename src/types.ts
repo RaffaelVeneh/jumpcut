@@ -231,6 +231,7 @@ export interface UpdateProgress {
 
 export interface JumpcutApi {
   platform: string;
+  startupMark(label: string): void;
   ready(): Promise<ApiResult<ReadyInfo>>;
   openDialog(): Promise<ApiResult<{ path: string | null }>>;
   saveDialog(defaultPath: string, ext: string): Promise<ApiResult<{ path: string | null }>>;
@@ -270,6 +271,7 @@ export interface JumpcutApi {
   removeRecentFile(filePath: string): Promise<ApiResult<Record<string, never>>>;
   removeRecentFolder(dir: string): Promise<ApiResult<Record<string, never>>>;
   clearRecents(kind: 'files' | 'folders'): Promise<ApiResult<Record<string, never>>>;
+  onRecentsChanged(callback: () => void): () => void;
   suggestOutput(request: {
     mediaId: string;
     inPoint: number;

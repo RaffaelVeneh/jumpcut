@@ -13,6 +13,8 @@ files:
 
 asar: true
 npmRebuild: false
+electronLanguages:
+  - en-US
 
 extraResources:
   - from: node_modules/ffmpeg-static/ffmpeg.exe

@@ -8,7 +8,7 @@
 >
 > No Node.js. No FFmpeg install. No repository clone. Just download the setup, run it, and open a video or audio file.
 >
-> [All releases](../../releases) · [What’s new in 0.5.2](CHANGELOG.md)
+> [All releases](../../releases) · [What’s new in 0.5.3](CHANGELOG.md)
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
@@ -19,6 +19,8 @@
 3. Launch **Jumpcut** from the Start menu or the desktop shortcut. Double-clicking an `.mp4`, `.m4v`, `.mkv`, `.mov`, or `.webm` will also open it.
 
 Nothing else needs to be installed. FFmpeg, FFprobe, and the player runtime are bundled.
+
+The unpacked app is large because it carries Electron and FFmpeg. Install it on an SSD if possible; the first launch after a reboot is noticeably slower from a spinning HDD.
 
 **About the SmartScreen warning:** current builds are unsigned, so Windows may show “Windows protected your PC”. Choose **More info → Run anyway** if you trust the build. Code signing is the clean long-term fix; signing options and the exact process are in [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 
@@ -142,7 +144,7 @@ Automatic checks can be disabled in **Settings → Playback → Check for update
 ## Requirements
 
 - Windows 10/11, x64
-- ≈ 514 MB installed (Electron + FFmpeg + FFprobe)
+- ≈ 466 MB installed (Electron + FFmpeg + FFprobe)
 - No network connection required for playback or trimming
 - The installer requires admin once; using the app does not
 

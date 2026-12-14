@@ -239,6 +239,7 @@ let recentsTab: RecentsTab = localStorage.getItem('jumpcut.recents-tab') === 'fo
 let recentFiles: RecentFile[] = [];
 let recentFolders: RecentFolder[] = [];
 let editorEnabled = false;
+let startupVideoMarked = false;
 let audioTracks: AudioTrack[] = [];
 let subtitleTracks: SubtitleTrack[] = [];
 let activeSubtitleId: string | null = null;
@@ -271,7 +272,7 @@ let keyframesTimer = 0;
 let pillTimer = 0;
 let dragDepth = 0;
 let speedMenu: HTMLElement | null = null;
-let appVersion = '0.5.2';
+let appVersion = '0.5.3';
 let controlsHidden = false;
 let autoHideTimer = 0;
 let lastAutoHideSetting = true;
@@ -315,6 +316,10 @@ const player = new Player(ui.video, {
     updateBigPlay();
   },
   onReady() {
+    if (!startupVideoMarked) {
+      startupVideoMarked = true;
+      window.jumpcut?.startupMark?.('video-ready');
+    }
     playerReady = true;
     ui.stagePlaceholder.hidden = true;
     timeline.setBuffered(ui.video);
@@ -446,6 +451,7 @@ async function init(): Promise<void> {
     toast(ready.error, 'error', 60_000);
     return;
   }
+  window.jumpcut.startupMark('ipc-ready');
 
   appVersion = ready.version;
   ui.version.textContent = `v${appVersion}`;
@@ -457,10 +463,14 @@ async function init(): Promise<void> {
     closeAllPanels();
     void openFile(filePath);
   });
+  window.jumpcut.onRecentsChanged(() => {
+    void refreshRecents();
+  });
   window.jumpcut.onUpdateProgress((progress) => handleUpdateProgress(progress));
 
   await refreshRecents();
   await refreshEditorStatus();
+  window.jumpcut.startupMark('home-ready');
 
   window.__jumpcut = {
     openPath: async (filePath: string) => {
@@ -514,9 +524,11 @@ async function init(): Promise<void> {
   };
 
   ui.app.dataset.ready = 'true';
+  window.jumpcut.startupMark('app-ready');
 
   if (ready.pendingPath) {
     await openFile(ready.pendingPath);
+    window.jumpcut.startupMark('file-ready');
   }
 
   window.setTimeout(() => {

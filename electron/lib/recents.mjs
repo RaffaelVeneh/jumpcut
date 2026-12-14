@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { listFolderMedia, naturalCompare } from './folders.mjs';
+import { listFolderMedia, listFolderMediaAsync, naturalCompare } from './folders.mjs';
 import { readJson, writeJsonAtomic } from './util.mjs';
 
 const MAX_FILES = 48;
@@ -29,6 +29,7 @@ function folderSeed(item, dir) {
   return {
     dir,
     folderName: folderName(dir),
+    count: Number(item.count) || 0,
     path: String(item.path ?? ''),
     name: String(item.name ?? path.basename(String(item.path ?? ''))),
     id: String(item.id ?? ''),
@@ -50,16 +51,15 @@ function dedupeBy(items, key) {
   return [...map.values()].sort((a, b) => Number(b.lastOpened) - Number(a.lastOpened));
 }
 
-function makeFolderItem(seed, dir) {
-  const files = listFolderMedia(dir);
+function makeFolderItem(seed, files) {
   if (files.length === 0) return null;
   const last =
     files.find((file) => file.path.toLowerCase() === String(seed.path ?? '').toLowerCase()) ??
     files[0];
   const isSame = last.path.toLowerCase() === String(seed.path ?? '').toLowerCase();
   return {
-    dir,
-    folderName: folderName(dir),
+    dir: seed.dir,
+    folderName: folderName(seed.dir),
     count: files.length,
     path: last.path,
     name: last.name,
@@ -75,6 +75,7 @@ function makeFolderItem(seed, dir) {
 export class RecentStore {
   constructor(filePath) {
     this.filePath = filePath;
+    this.revision = 0;
     const stored = readJson(filePath, null);
     const legacy = Array.isArray(stored);
     const fileSeeds = [];
@@ -112,54 +113,56 @@ export class RecentStore {
         if (!seedByDir.has(file.dir)) seedByDir.set(file.dir, folderSeed(file, file.dir));
       }
     }
+    // Never touch the filesystem here. Recent folders can live on spun-down
+    // HDDs or network drives; scanning them made the window wait 10+ seconds
+    // on a cold start. The cached records render immediately; refresh() checks
+    // them asynchronously after the window is up.
     this.folders = [...seedByDir.values()]
       .sort((a, b) => b.lastOpened - a.lastOpened)
       .slice(0, MAX_FOLDERS)
-      .map((seed) => makeFolderItem(seed, seed.dir))
-      .filter(Boolean);
+      .map((seed) => ({ ...seed }));
     if (legacy || !stored || typeof stored !== 'object' || stored.version !== 2) this.save();
   }
 
   list() {
-    let changed = false;
-    const files = [];
-    for (const item of this.files) {
-      let exists = false;
-      try {
-        exists = fs.statSync(item.path).isFile();
-      } catch {
-        exists = false;
-      }
-      if (!exists) {
-        changed = true;
-        continue;
-      }
-      files.push(item);
-    }
+    return { files: this.files, folders: this.folders };
+  }
 
-    const folders = [];
-    for (const item of this.folders) {
-      const rebuilt = makeFolderItem(item, item.dir);
-      if (!rebuilt) {
-        changed = true;
-        continue;
-      }
-      if (
-        rebuilt.count !== item.count ||
-        rebuilt.path !== item.path ||
-        rebuilt.id !== item.id ||
-        rebuilt.lastOpened !== item.lastOpened
-      ) {
-        changed = true;
-      }
-      folders.push(rebuilt);
-    }
+  async refresh() {
+    if (this.files.length === 0 && this.folders.length === 0) return false;
+    const revision = this.revision;
+    const [fileResults, folderResults] = await Promise.all([
+      Promise.all(
+        this.files.map(async (item) => {
+          try {
+            const stat = await fs.promises.stat(item.path);
+            return stat.isFile() ? item : null;
+          } catch {
+            return null;
+          }
+        }),
+      ),
+      Promise.all(
+        this.folders.map(async (item) => {
+          const files = await listFolderMediaAsync(item.dir);
+          return makeFolderItem(item, files);
+        }),
+      ),
+    ]);
+    // If the user opened or removed an item while this scan was in flight, do
+    // not overwrite the newer list.
+    if (revision !== this.revision) return false;
+    const files = fileResults.filter(Boolean);
+    const folders = folderResults.filter(Boolean);
+    const changed = JSON.stringify(files) !== JSON.stringify(this.files) ||
+      JSON.stringify(folders) !== JSON.stringify(this.folders);
     if (changed) {
       this.files = files;
       this.folders = folders;
+      this.revision += 1;
       this.save();
     }
-    return { files: this.files, folders: this.folders };
+    return changed;
   }
 
   add(media, queue) {
@@ -185,28 +188,33 @@ export class RecentStore {
     this.folders = [folder, ...this.folders.filter((item) => item.dir !== dir)]
       .sort((a, b) => b.lastOpened - a.lastOpened)
       .slice(0, MAX_FOLDERS);
+    this.revision += 1;
     this.save();
   }
 
   removeFile(filePath) {
     const target = path.resolve(filePath).toLowerCase();
     this.files = this.files.filter((item) => item.path.toLowerCase() !== target);
+    this.revision += 1;
     this.save();
   }
 
   removeFolder(dir) {
     const target = path.resolve(dir);
     this.folders = this.folders.filter((item) => item.dir !== target);
+    this.revision += 1;
     this.save();
   }
 
   clearFiles() {
     this.files = [];
+    this.revision += 1;
     this.save();
   }
 
   clearFolders() {
     this.folders = [];
+    this.revision += 1;
     this.save();
   }
 
