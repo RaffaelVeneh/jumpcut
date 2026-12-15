@@ -12,6 +12,8 @@
 
 ![Jumpcut playing a video](docs/screenshots/workspace.png)
 
+**Website:** [jumpcut.vincentrafnh.dev](https://jumpcut.vincentrafnh.dev/)
+
 ## Install
 
 1. Click **Download Jumpcut for Windows** above. It saves `Jumpcut-Setup.exe`.
